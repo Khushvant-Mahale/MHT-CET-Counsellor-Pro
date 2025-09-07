@@ -1,7 +1,7 @@
 // src/auth/RequireAuth.tsx
 import React from "react";
-import { useAuth } from "./AuthContext";
-import LoginPage from "./LoginPage";
+import { useAuth } from "@/auth/AuthContext";
+import LoginPage from "@/components/LoginPage";
 
 export default function RequireAuth({
   children,

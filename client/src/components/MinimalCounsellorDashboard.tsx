@@ -686,7 +686,6 @@ export type ResultsProps = {
   totalPages: number;
   setPage: (n: number) => void;
   sortKey: "cutoff" | "college" | "branch";
-  sortAsc: boolean;
   setSortKey: (k: "cutoff" | "college" | "branch") => void;
   setSortAsc: (updater: (prev: boolean) => boolean) => void;
 };
@@ -701,7 +700,6 @@ const Results = React.memo(function Results({
   totalPages,
   setPage,
   sortKey,
-  sortAsc,
   setSortKey,
   setSortAsc,
 }: ResultsProps) {
@@ -958,7 +956,7 @@ const QuickStats = React.memo(function QuickStats({
 // Main Component
 // -----------------------------
 export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
   // Facets (tiny file on mount; heavy dataset stays lazy)
   const [facets, setFacets] = useState<{
@@ -970,8 +968,8 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     categories: [],
     districts: [],
   });
-  const [facetsLoading, setFacetsLoading] = useState(false);
-  const [facetsError, setFacetsError] = useState<string | null>(null);
+  const [, setFacetsLoading] = useState(false);
+  const [, setFacetsError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
