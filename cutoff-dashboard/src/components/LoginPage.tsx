@@ -10,10 +10,13 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    setLoading(true);
     const ok = await signIn(username, password);
+    setLoading(false);
     if (!ok) setError("Invalid username or password");
   }
 
@@ -37,8 +40,8 @@ export default function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
             {error && <p className="text-red-500 text-sm">{error}</p>}
-            <Button type="submit" className="w-full">
-              Login
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Logging in…" : "Login"}
             </Button>
           </form>
         </CardContent>
