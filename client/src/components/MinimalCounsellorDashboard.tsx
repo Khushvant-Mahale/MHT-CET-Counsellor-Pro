@@ -1300,7 +1300,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             totalPages={totalPages}
             setPage={setPage}
             sortKey={sortKey}
-            sortAsc={sortAsc}
             setSortKey={setSortKey}
             setSortAsc={setSortAsc}
           />
