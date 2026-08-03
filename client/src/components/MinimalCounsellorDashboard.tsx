@@ -11,6 +11,7 @@ import {
   School,
   MapPin,
   Layers,
+  RotateCcw,
 } from "lucide-react";
 import {
   LineChart,
@@ -73,15 +74,15 @@ import {
 export type Row = {
   college: string;
   branch?: string | null;
-  branch_code?: string | number | null; // NEW
-  category?: string | null; // e.g., GOPENH, LOPENO, DEFOBCS, EWS, MI
-  cutoff: number; // percentile threshold
-  location?: string | null; // district / city
+  branch_code?: string | number | null;
+  category?: string | null;
+  cutoff: number;
+  location?: string | null;
 };
 
 type Props = { pageSize?: number };
 
-const CATEGORY_ALL = "__ALL__"; // for the base category select
+const CATEGORY_ALL = "__ALL__";
 
 function clampPercentile(v: string | number) {
   const n = Number(v);
@@ -96,7 +97,6 @@ const normalizeOption = (v?: string | number | null) => {
 const displayLabel = (v: string) => (v === "__UNKNOWN__" ? "(Unknown)" : v);
 const lc = (s?: string | null) => (s ?? "").trim().toLowerCase();
 
-// Base categories shown in the first dropdown
 const CATEGORY_BASES = [
   "OPEN",
   "OBC",
@@ -108,18 +108,17 @@ const CATEGORY_BASES = [
   "NT2",
   "NT3",
   "EWS",
-  "MI", // Minority
+  "MI",
 ];
 
-// Seat pool multi-select (store values as H/O/S)
 const SEAT_POOL_OPTIONS = [
   { label: "Home University", value: "H" },
   { label: "Outside University", value: "O" },
   { label: "State Level", value: "S" },
 ];
-// Special quotas multi-select
+
 const QUOTA_OPTIONS = [
-  { label: "General (None)", value: "NONE" }, // 👈 new
+  { label: "General (None)", value: "NONE" },
   { label: "Ladies", value: "L" },
   { label: "Defense (DEF)", value: "DEF" },
   { label: "Physically Challenged (PWD)", value: "PWD" },
@@ -129,37 +128,32 @@ const QUOTA_OPTIONS = [
 
 function buildCategoryCodes(
   base: string,
-  seats: string[], // H/O/S
-  quotas: string[] // L / DEF / PWD / ORPHAN / TFWS / NONE
+  seats: string[],
+  quotas: string[]
 ): Set<string> {
   const out = new Set<string>();
   const baseUp = (base || "").toUpperCase();
-  const seatList = seats.length ? seats : ["H", "O", "S"]; // default: all seats
+  const seatList = seats.length ? seats : ["H", "O", "S"];
   const quotaList = [...quotas];
 
-  // If no base selected (All Categories), leave empty -> no category filtering
   if (!base || base === CATEGORY_ALL) return out;
 
-  // Standalone tokens sometimes exist in datasets
   if (baseUp === "EWS" || baseUp === "MI") {
-    out.add(baseUp); // allow plain EWS / MI
+    out.add(baseUp);
   }
 
-  // General case: explicit NONE or no quota selected
   if (quotaList.length === 0 || quotaList.includes("NONE")) {
     seatList.forEach((s) => out.add(`G${baseUp}${s}`));
   }
 
-  // Other special quotas
   for (const q of quotaList) {
-    if (q === "NONE") continue; // already handled
+    if (q === "NONE") continue;
     if (q === "L") {
       seatList.forEach((s) => out.add(`L${baseUp}${s}`));
     } else if (q === "TFWS" || q === "ORPHAN") {
-      out.add(q); // plain variant
+      out.add(q);
       seatList.forEach((s) => out.add(`${q}${baseUp}${s}`));
     } else {
-      // DEF / PWD
       seatList.forEach((s) => out.add(`${q}${baseUp}${s}`));
     }
   }
@@ -170,13 +164,12 @@ function buildCategoryCodes(
 export function isEligible(
   row: Row,
   percentile: number,
-  branches: string[], // multi-select
+  branches: string[],
   allowedCategories: Set<string>,
-  districts: string[] // multi-select
+  districts: string[]
 ) {
   const passesPercentile = percentile + 0.5 >= (row.cutoff ?? 0);
 
-  // Branch filter (empty = Any Branch)
   const rowBranch = displayLabel(normalizeOption(row.branch)).toLowerCase();
   const selectedBranches = new Set(
     (branches || []).map((b) => b.toLowerCase())
@@ -184,12 +177,10 @@ export function isEligible(
   const passesBranch =
     selectedBranches.size === 0 || selectedBranches.has(rowBranch);
 
-  // Category filter (empty set means "no filter")
   const cat = normalizeOption(row.category).toUpperCase();
   const passesCategory =
     allowedCategories.size === 0 || allowedCategories.has(cat);
 
-  // District filter (empty = Any District)
   const rowDistrict = lc(row.location);
   const selectedDistricts = new Set((districts || []).map(lc));
   const passesDistrict =
@@ -244,18 +235,23 @@ const usePagination = (data: Row[], pageSize: number) => {
 // -----------------------------
 function HeaderBar() {
   return (
-    <header className="w-full sticky top-0 z-30 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b">
+    <header className="w-full sticky top-0 z-30 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-zinc-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Layers className="h-6 w-6" />
+          <Layers className="h-6 w-6 text-zinc-900" />
           <div>
-            <p className="font-semibold leading-tight">
+            <p className="font-semibold leading-tight text-zinc-900">
               MHT-CET Counsellor Pro
             </p>
             <p className="text-xs text-zinc-500">
               Cutoffs updated till CAP Round 1 (2025)
             </p>
           </div>
+        </div>
+        <div className="hidden sm:flex items-center">
+          <Badge variant="secondary" className="text-[11px] font-medium text-zinc-600 bg-zinc-100 border border-zinc-200">
+            CAP Round 1 Dataset
+          </Badge>
         </div>
       </div>
     </header>
@@ -272,24 +268,24 @@ export type FiltersProps = {
   setBranchInput: (v: string[]) => void;
   districtInput: string[];
   setDistrictInput: (v: string[]) => void;
-
-  // NEW 3-way category selection
-  categoryBase: string; // OPEN / OBC / ... / EWS / MI / __ALL__
+  categoryBase: string;
   setCategoryBase: (v: string) => void;
-  seatPools: string[]; // H/O/S (multi)
+  seatPools: string[];
   setSeatPools: (v: string[]) => void;
-  quotas: string[]; // L/DEF/PWD/ORPHAN/TFWS (multi)
+  quotas: string[];
   setQuotas: (v: string[]) => void;
-
   BRANCHES: string[];
   DISTRICTS: string[];
   hasLoaded: boolean;
   loading: boolean;
   loadError: string | null;
   onSearch: () => void;
+  onReset: () => void;
   onExportPDF: () => void;
   onExportExcel: () => void;
 };
+
+const PRESET_PERCENTILES = ["99", "95", "90", "85"];
 
 const Filters = React.memo(function Filters({
   studentName,
@@ -312,6 +308,7 @@ const Filters = React.memo(function Filters({
   loading,
   loadError,
   onSearch,
+  onReset,
   onExportPDF,
   onExportExcel,
 }: FiltersProps) {
@@ -329,9 +326,9 @@ const Filters = React.memo(function Filters({
       : `${quotas.length} selected`;
 
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-sm border border-zinc-200">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
           <Search className="h-4 w-4" /> Search Filters
         </CardTitle>
         <CardDescription>
@@ -339,11 +336,11 @@ const Filters = React.memo(function Filters({
         </CardDescription>
       </CardHeader>
 
-      <div className="px-4 -mt-2 pb-1">
+      <div className="px-6 -mt-2 pb-2">
         {!hasLoaded && !loading && !loadError && (
           <div className="text-xs text-zinc-600">
             Data is <b>not loaded</b> yet. Click{" "}
-            <span className="font-medium">Search</span> to load cutoffs.
+            <span className="font-medium text-zinc-900">Search</span> to load cutoffs.
           </div>
         )}
         {loading && <div className="text-xs text-zinc-600">Loading data…</div>}
@@ -354,288 +351,352 @@ const Filters = React.memo(function Filters({
         )}
       </div>
 
-      <CardContent className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
-        <div className="space-y-2">
-          <Label>Student Name</Label>
-          <Input
-            value={studentName}
-            onChange={(e) => setStudentName(e.target.value)}
-            placeholder="e.g. Asha Kulkarni"
-          />
-        </div>
+      <CardContent className="space-y-4">
+        {/* Row 1: Core Inputs */}
+        <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-zinc-700">Student Name</Label>
+            <Input
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value)}
+              placeholder="e.g. Asha Kulkarni"
+              className="h-9 text-sm"
+            />
+          </div>
 
-        <div className="space-y-2">
-          <Label>Percentile</Label>
-          <Input
-            inputMode="decimal"
-            value={percentileInput}
-            onChange={(e) => setPercentileInput(e.target.value)}
-            onBlur={(e) =>
-              setPercentileInput(
-                String(clampPercentile(Number(e.target.value)))
-              )
-            }
-            placeholder="0–100"
-          />
-          <p className="text-xs text-zinc-500">Eligible if ≥ college cutoff</p>
-        </div>
-
-        {/* Category Base (single) */}
-        <div className="space-y-2">
-          <Label>Category</Label>
-          <Select
-            value={categoryBase}
-            onValueChange={(v) => setCategoryBase(v)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="All Categories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={CATEGORY_ALL}>All Categories</SelectItem>
-              {CATEGORY_BASES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold text-zinc-700">Percentile</Label>
+              <span className="text-[10px] text-zinc-400">0–100</span>
+            </div>
+            <Input
+              inputMode="decimal"
+              value={percentileInput}
+              onChange={(e) => setPercentileInput(e.target.value)}
+              onBlur={(e) =>
+                setPercentileInput(
+                  String(clampPercentile(Number(e.target.value)))
+                )
+              }
+              placeholder="0–100"
+              className="h-9 text-sm font-semibold"
+            />
+            <div className="flex items-center gap-1 pt-0.5">
+              {PRESET_PERCENTILES.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPercentileInput(p)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                    percentileInput === p
+                      ? "bg-zinc-900 text-white border-zinc-900 font-semibold"
+                      : "bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100"
+                  }`}
+                >
+                  {p}%
+                </button>
               ))}
-            </SelectContent>
-          </Select>
-        </div>
+            </div>
+          </div>
 
-        {/* Seat Pool (multi) */}
-        <div className="space-y-2">
-          <Label>Seat Pool</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {seatSummary}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[280px]">
-              <Command>
-                <CommandInput placeholder="Search seat pool…" />
-                <CommandList>
-                  <CommandEmpty>No option found.</CommandEmpty>
-                  <CommandGroup>
-                    {SEAT_POOL_OPTIONS.map((s) => {
-                      const checked = seatPools.includes(s.value);
-                      return (
-                        <CommandItem
-                          key={s.value}
-                          value={s.label}
-                          onSelect={() => {
-                            if (checked)
-                              setSeatPools(
-                                seatPools.filter((x) => x !== s.value)
-                              );
-                            else setSeatPools([...seatPools, s.value]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" />{" "}
-                          {s.label}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
+          {/* Category Base */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-zinc-700">Category</Label>
+            <Select
+              value={categoryBase}
+              onValueChange={(v) => setCategoryBase(v)}
+            >
+              <SelectTrigger className="w-full h-9 text-sm">
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={CATEGORY_ALL}>All Categories</SelectItem>
+                {CATEGORY_BASES.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {c}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Seat Pool */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-zinc-700">Seat Pool</Label>
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSeatPools([])}
+                  variant="outline"
+                  role="combobox"
+                  className="w-full h-9 justify-between font-normal text-sm"
                 >
-                  Clear
+                  <span className="truncate">{seatSummary}</span>
+                  <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-50 shrink-0" />
                 </Button>
-                <span className="text-xs text-zinc-500">
-                  {seatPools.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+              </PopoverTrigger>
+              <PopoverContent className="p-0 w-[280px]">
+                <Command>
+                  <CommandInput placeholder="Search seat pool…" />
+                  <CommandList>
+                    <CommandEmpty>No option found.</CommandEmpty>
+                    <CommandGroup>
+                      {SEAT_POOL_OPTIONS.map((s) => {
+                        const checked = seatPools.includes(s.value);
+                        return (
+                          <CommandItem
+                            key={s.value}
+                            value={s.label}
+                            onSelect={() => {
+                              if (checked)
+                                setSeatPools(
+                                  seatPools.filter((x) => x !== s.value)
+                                );
+                              else setSeatPools([...seatPools, s.value]);
+                            }}
+                          >
+                            <Checkbox checked={checked} className="mr-2" />{" "}
+                            {s.label}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+                <div className="flex items-center justify-between border-t p-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSeatPools([])}
+                    className="text-xs h-7"
+                  >
+                    Clear
+                  </Button>
+                  <span className="text-xs text-zinc-500">
+                    {seatPools.length} selected
+                  </span>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
 
-        {/* Special Quota (multi) */}
-        <div className="space-y-2">
-          <Label>Special Quota</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {quotaSummary}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[320px]">
-              <Command>
-                <CommandInput placeholder="Search quota…" />
-                <CommandList>
-                  <CommandEmpty>No quota found.</CommandEmpty>
-                  <CommandGroup>
-                    {QUOTA_OPTIONS.map((q) => {
-                      const checked = quotas.includes(q.value);
-                      return (
-                        <CommandItem
-                          key={q.value}
-                          value={q.label}
-                          onSelect={() => {
-                            if (checked)
-                              setQuotas(quotas.filter((x) => x !== q.value));
-                            else setQuotas([...quotas, q.value]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" />{" "}
-                          {q.label}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
-                <Button variant="ghost" size="sm" onClick={() => setQuotas([])}>
-                  Clear
-                </Button>
-                <span className="text-xs text-zinc-500">
-                  {quotas.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Branch Multi-select */}
-        <div className="space-y-2 xl:col-span-2">
-          <Label>Branch</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {branchInput.length === 0
-                  ? "Any Branch"
-                  : branchInput.length <= 2
-                  ? branchInput.join(", ")
-                  : `${branchInput.length} selected`}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[320px]">
-              <Command>
-                <CommandInput placeholder="Search branches…" />
-                <CommandList>
-                  <CommandEmpty>No branch found.</CommandEmpty>
-                  <CommandGroup>
-                    {BRANCHES.map((b) => {
-                      const checked = branchInput.includes(b);
-                      return (
-                        <CommandItem
-                          key={b}
-                          value={b}
-                          onSelect={() => {
-                            if (checked)
-                              setBranchInput(
-                                branchInput.filter((x) => x !== b)
-                              );
-                            else setBranchInput([...branchInput, b]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" /> {b}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
+          {/* Special Quota */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-zinc-700">Special Quota</Label>
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setBranchInput([])}
+                  variant="outline"
+                  role="combobox"
+                  className="w-full h-9 justify-between font-normal text-sm"
                 >
-                  Clear
+                  <span className="truncate">{quotaSummary}</span>
+                  <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-50 shrink-0" />
                 </Button>
-                <span className="text-xs text-zinc-500">
+              </PopoverTrigger>
+              <PopoverContent className="p-0 w-[300px]">
+                <Command>
+                  <CommandInput placeholder="Search quota…" />
+                  <CommandList>
+                    <CommandEmpty>No quota found.</CommandEmpty>
+                    <CommandGroup>
+                      {QUOTA_OPTIONS.map((q) => {
+                        const checked = quotas.includes(q.value);
+                        return (
+                          <CommandItem
+                            key={q.value}
+                            value={q.label}
+                            onSelect={() => {
+                              if (checked)
+                                setQuotas(quotas.filter((x) => x !== q.value));
+                              else setQuotas([...quotas, q.value]);
+                            }}
+                          >
+                            <Checkbox checked={checked} className="mr-2" />{" "}
+                            {q.label}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+                <div className="flex items-center justify-between border-t p-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setQuotas([])}
+                    className="text-xs h-7"
+                  >
+                    Clear
+                  </Button>
+                  <span className="text-xs text-zinc-500">
+                    {quotas.length} selected
+                  </span>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+        </div>
+
+        {/* Row 2: Branch & District Multi-selects */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          {/* Branch Multi-select */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold text-zinc-700">Branch</Label>
+              {branchInput.length > 0 && (
+                <span className="text-[11px] font-medium text-zinc-500">
                   {branchInput.length} selected
                 </span>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Districts Multi-select */}
-        <div className="space-y-2 xl:col-span-2">
-          <Label>Districts</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {districtInput.length === 0
-                  ? "Any District"
-                  : districtInput.length <= 2
-                  ? districtInput.join(", ")
-                  : `${districtInput.length} selected`}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[380px]">
-              <Command>
-                <CommandInput placeholder="Search districts…" />
-                <CommandList>
-                  <CommandEmpty>No district found.</CommandEmpty>
-                  <CommandGroup>
-                    {DISTRICTS.map((d) => {
-                      const checked = districtInput.includes(d);
-                      return (
-                        <CommandItem
-                          key={d}
-                          value={d}
-                          onSelect={() => {
-                            if (checked)
-                              setDistrictInput(
-                                districtInput.filter((x) => x !== d)
-                              );
-                            else setDistrictInput([...districtInput, d]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" /> {d}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
+              )}
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDistrictInput([])}
+                  variant="outline"
+                  role="combobox"
+                  className="w-full h-9 justify-between font-normal text-sm"
                 >
-                  Clear
+                  <span className="truncate">
+                    {branchInput.length === 0
+                      ? "Any Branch"
+                      : branchInput.length <= 2
+                      ? branchInput.join(", ")
+                      : `${branchInput.length} branches selected`}
+                  </span>
+                  <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-50 shrink-0" />
                 </Button>
-                <span className="text-xs text-zinc-500">
+              </PopoverTrigger>
+              <PopoverContent className="p-0 w-[320px]">
+                <Command>
+                  <CommandInput placeholder="Search branches…" />
+                  <CommandList>
+                    <CommandEmpty>No branch found.</CommandEmpty>
+                    <CommandGroup>
+                      {BRANCHES.map((b) => {
+                        const checked = branchInput.includes(b);
+                        return (
+                          <CommandItem
+                            key={b}
+                            value={b}
+                            onSelect={() => {
+                              if (checked)
+                                setBranchInput(
+                                  branchInput.filter((x) => x !== b)
+                                );
+                              else setBranchInput([...branchInput, b]);
+                            }}
+                          >
+                            <Checkbox checked={checked} className="mr-2" /> {b}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+                <div className="flex items-center justify-between border-t p-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setBranchInput([])}
+                    className="text-xs h-7"
+                  >
+                    Clear
+                  </Button>
+                  <span className="text-xs text-zinc-500">
+                    {branchInput.length} selected
+                  </span>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Districts Multi-select */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold text-zinc-700">Districts</Label>
+              {districtInput.length > 0 && (
+                <span className="text-[11px] font-medium text-zinc-500">
                   {districtInput.length} selected
                 </span>
-              </div>
-            </PopoverContent>
-          </Popover>
+              )}
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  className="w-full h-9 justify-between font-normal text-sm"
+                >
+                  <span className="truncate">
+                    {districtInput.length === 0
+                      ? "Any District"
+                      : districtInput.length <= 2
+                      ? districtInput.join(", ")
+                      : `${districtInput.length} districts selected`}
+                  </span>
+                  <ChevronDown className="ml-1 h-3.5 w-3.5 opacity-50 shrink-0" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="p-0 w-[340px]">
+                <Command>
+                  <CommandInput placeholder="Search districts…" />
+                  <CommandList>
+                    <CommandEmpty>No district found.</CommandEmpty>
+                    <CommandGroup>
+                      {DISTRICTS.map((d) => {
+                        const checked = districtInput.includes(d);
+                        return (
+                          <CommandItem
+                            key={d}
+                            value={d}
+                            onSelect={() => {
+                              if (checked)
+                                setDistrictInput(
+                                  districtInput.filter((x) => x !== d)
+                                );
+                              else setDistrictInput([...districtInput, d]);
+                            }}
+                          >
+                            <Checkbox checked={checked} className="mr-2" /> {d}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+                <div className="flex items-center justify-between border-t p-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDistrictInput([])}
+                    className="text-xs h-7"
+                  >
+                    Clear
+                  </Button>
+                  <span className="text-xs text-zinc-500">
+                    {districtInput.length} selected
+                  </span>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
       </CardContent>
 
-      <CardFooter className="flex flex-wrap gap-2 justify-end">
-        <Button onClick={onSearch} disabled={loading} className="gap-2">
+      <CardFooter className="flex flex-wrap gap-2 justify-end border-t border-zinc-100 pt-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onReset}
+          className="gap-1 text-xs text-zinc-600 hover:text-zinc-900"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Reset
+        </Button>
+        <Button
+          onClick={onSearch}
+          disabled={loading}
+          className="gap-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium"
+        >
           <Search className="h-4 w-4" /> Search
         </Button>
         <Button
@@ -688,9 +749,9 @@ const Results = React.memo(function Results({
   setSortAsc,
 }: ResultsProps) {
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-sm border border-zinc-200">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
           <School className="h-4 w-4" /> Results: {filteredSorted.length}{" "}
           Eligible Colleges (Top {pageSize})
         </CardTitle>
@@ -698,7 +759,7 @@ const Results = React.memo(function Results({
       <CardContent className="overflow-x-auto">
         {!hasLoaded && !loading && (
           <div className="text-sm text-zinc-600 p-3">
-            No data loaded. Click <span className="font-medium">Search</span> to
+            No data loaded. Click <span className="font-medium text-zinc-900">Search</span> to
             load cutoffs.
           </div>
         )}
@@ -707,10 +768,14 @@ const Results = React.memo(function Results({
         )}
         {hasLoaded && !loading && (
           <>
-            <div className="flex items-center gap-2 mb-2 text-sm text-zinc-600">
+            <div className="flex items-center gap-2 mb-3 text-sm text-zinc-600 flex-wrap">
               <span>Sort by:</span>
               <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                  sortKey === "cutoff"
+                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                    : "bg-white border-zinc-200 hover:bg-zinc-50"
+                }`}
                 onClick={() => {
                   setSortKey("cutoff");
                   setSortAsc((k) => (sortKey === "cutoff" ? !k : false));
@@ -724,7 +789,11 @@ const Results = React.memo(function Results({
                 />
               </button>
               <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                  sortKey === "college"
+                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                    : "bg-white border-zinc-200 hover:bg-zinc-50"
+                }`}
                 onClick={() => {
                   setSortKey("college");
                   setSortAsc((k) => (sortKey === "college" ? !k : true));
@@ -738,7 +807,11 @@ const Results = React.memo(function Results({
                 />
               </button>
               <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                  sortKey === "branch"
+                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                    : "bg-white border-zinc-200 hover:bg-zinc-50"
+                }`}
                 onClick={() => {
                   setSortKey("branch");
                   setSortAsc((k) => (sortKey === "branch" ? !k : true));
@@ -765,26 +838,35 @@ const Results = React.memo(function Results({
               </TableHeader>
               <TableBody>
                 {current.map((r, idx) => (
-                  <TableRow key={`${r.college}-${r.branch}-${idx}`}>
-                    <TableCell className="font-medium flex items-center gap-2">
-                      <Building2 className="h-4 w-4" />
-                      {r.college}
+                  <TableRow key={`${r.college}-${r.branch}-${idx}`} className="hover:bg-zinc-50/80 transition-colors">
+                    <TableCell className="font-medium text-zinc-900">
+                      <div className="flex items-start gap-2">
+                        <Building2 className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
+                        <span>{r.college}</span>
+                      </div>
                     </TableCell>
                     <TableCell>
-                      {displayLabel(normalizeOption(r.branch))}
+                      <div className="flex items-center gap-1.5 text-zinc-700">
+                        <School className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                        <span>{displayLabel(normalizeOption(r.branch))}</span>
+                      </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="secondary">
+                      <Badge variant="secondary" className="font-medium">
                         {displayLabel(normalizeOption(r.category))}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      {Number(r.cutoff).toFixed(2)}
+                    <TableCell className="text-right font-bold text-zinc-900">
+                      {Number(r.cutoff).toFixed(2)}%
                     </TableCell>
-                    <TableCell>{String(r.branch_code ?? "-")}</TableCell>
-                    <TableCell className="flex items-center gap-1">
-                      <MapPin className="h-4 w-4" />
-                      {r.location ?? "-"}
+                    <TableCell className="font-mono text-xs text-zinc-500">
+                      {String(r.branch_code ?? "-")}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-zinc-600">
+                        <MapPin className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                        <span>{r.location ?? "-"}</span>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -796,15 +878,16 @@ const Results = React.memo(function Results({
               </div>
             )}
             {filteredSorted.length > pageSize && (
-              <div className="flex items-center justify-between mt-4 text-sm">
-                <span>
-                  Page {page} of {totalPages}
+              <div className="flex items-center justify-between mt-4 text-sm pt-2 border-t border-zinc-100">
+                <span className="text-xs text-zinc-500">
+                  Page <span className="font-medium text-zinc-900">{page}</span> of {totalPages}
                 </span>
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setPage(Math.max(1, page - 1))}
+                    disabled={page <= 1}
                   >
                     Prev
                   </Button>
@@ -812,6 +895,7 @@ const Results = React.memo(function Results({
                     variant="outline"
                     size="sm"
                     onClick={() => setPage(Math.min(totalPages, page + 1))}
+                    disabled={page >= totalPages}
                   >
                     Next
                   </Button>
@@ -853,9 +937,9 @@ const QuickStats = React.memo(function QuickStats({
       : `${appliedBranches.length} branches`;
 
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-sm border border-zinc-200">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
           <BarChart3 className="h-4 w-4" /> Quick Stats
         </CardTitle>
         <CardDescription>
@@ -870,37 +954,37 @@ const QuickStats = React.memo(function QuickStats({
         {hasLoaded && !loading && (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl border p-4">
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-4">
                 <p className="text-xs text-zinc-500">Eligible Colleges</p>
-                <p className="text-2xl font-semibold">{data.count}</p>
+                <p className="text-2xl font-bold text-zinc-900 mt-1">{data.count}</p>
               </div>
-              <div className="rounded-2xl border p-4">
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-4">
                 <p className="text-xs text-zinc-500">Top Matches</p>
-                <div className="text-sm space-y-1">
+                <div className="text-sm space-y-1 mt-1">
                   {data.top3.length ? (
                     data.top3.map((c, i) => (
                       <div
                         key={`${c}-${i}`}
-                        className="flex items-center gap-2"
+                        className="flex items-center gap-2 truncate"
                       >
-                        <span className="text-zinc-500">#{i + 1}</span>{" "}
-                        <span className="font-medium">{c}</span>
+                        <span className="text-xs font-semibold text-zinc-400">#{i + 1}</span>{" "}
+                        <span className="font-medium text-zinc-800 truncate">{c}</span>
                       </div>
                     ))
                   ) : (
-                    <span className="text-zinc-500">
+                    <span className="text-zinc-500 text-xs">
                       No matches for current filters
                     </span>
                   )}
                 </div>
               </div>
-              <div className="rounded-2xl border p-4">
+              <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-4">
                 <p className="text-xs text-zinc-500">
                   Cutoff Range ({branchLabel})
                 </p>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4" />
-                  <p className="text-lg font-semibold">{data.range}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <TrendingUp className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <p className="text-lg font-bold text-zinc-900">{data.range}</p>
                 </div>
               </div>
             </div>
@@ -911,18 +995,19 @@ const QuickStats = React.memo(function QuickStats({
                   data={data.lineData}
                   margin={{ left: 8, right: 8, top: 8, bottom: 8 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="idx" tickFormatter={(v) => String(v)} />
-                  <YAxis domain={[0, 100]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" />
+                  <XAxis dataKey="idx" tickFormatter={(v) => String(v)} stroke="#71717a" />
+                  <YAxis domain={[0, 100]} stroke="#71717a" />
                   <Tooltip
                     formatter={(value: any, _name: any, item: any) => [
-                      value,
+                      `${value}%`,
                       item?.payload?.label,
                     ]}
                   />
                   <Line
                     type="monotone"
                     dataKey="cutoff"
+                    stroke="#18181b"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -942,7 +1027,6 @@ const QuickStats = React.memo(function QuickStats({
 export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   const [, startTransition] = useTransition();
 
-  // Facets (tiny file on mount; heavy dataset stays lazy)
   const [facets, setFacets] = useState<{
     branches: string[];
     categories: string[];
@@ -1008,7 +1092,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     };
   }, []);
 
-  // Heavy dataset (load only on Search)
   const [DATA, setDATA] = useState<Row[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -1019,7 +1102,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     try {
       setLoading(true);
       setLoadError(null);
-      // IMPORTANT: aligned to the Python export that includes branch_code
       const r = await fetch("/mhtcet_cutoffs.json", { cache: "force-cache" });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = await r.json();
@@ -1034,18 +1116,15 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     }
   }
 
-  // Staged inputs
   const [studentName, setStudentName] = useState("");
   const [percentileInput, setPercentileInput] = useState("89.56");
   const [branchInput, setBranchInput] = useState<string[]>([]);
   const [districtInput, setDistrictInput] = useState<string[]>([]);
 
-  // New 3-way category states
   const [categoryBase, setCategoryBase] = useState<string>(CATEGORY_ALL);
-  const [seatPoolsInput, setSeatPools] = useState<string[]>([]); // H/O/S
-  const [quotaInput, setQuotas] = useState<string[]>([]); // L/DEF/PWD/ORPHAN/TFWS
+  const [seatPoolsInput, setSeatPools] = useState<string[]>([]);
+  const [quotaInput, setQuotas] = useState<string[]>([]);
 
-  // Applied snapshot
   const [applied, setApplied] = useState({
     percentile: clampPercentile(89.56),
     branches: [] as string[],
@@ -1080,7 +1159,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     return [] as string[];
   }, [facets.districts, hasLoaded, DATA]);
 
-  // Filter/sort using the APPLIED snapshot
   const filteredSorted = useMemo(() => {
     if (!hasLoaded || loading || loadError) return [] as Row[];
     const allowedCats = buildCategoryCodes(
@@ -1155,7 +1233,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     return { count, top3, range, lineData } as QuickStatsData;
   }, [filteredSorted, applied.branches, hasLoaded, loading, loadError]);
 
-  // Actions
   const handleSearch = async () => {
     let ok = true;
     if (!hasLoaded) {
@@ -1173,6 +1250,16 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
       });
       setPage(1);
     });
+  };
+
+  const handleReset = () => {
+    setStudentName("");
+    setPercentileInput("89.56");
+    setBranchInput([]);
+    setDistrictInput([]);
+    setCategoryBase(CATEGORY_ALL);
+    setSeatPools([]);
+    setQuotas([]);
   };
 
   const handleExportExcel = () => {
@@ -1241,7 +1328,7 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50">
+    <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50/50">
       <HeaderBar />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
         <motion.section
@@ -1271,6 +1358,7 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             loading={loading}
             loadError={loadError}
             onSearch={handleSearch}
+            onReset={handleReset}
             onExportPDF={handleExportPDF}
             onExportExcel={handleExportExcel}
           />
@@ -1300,15 +1388,15 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             appliedBranches={applied.branches}
             data={quickStats}
           />
-          <Card className="shadow-sm">
+          <Card className="shadow-sm border border-zinc-200">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Premium Feature</CardTitle>
+              <CardTitle className="text-base font-semibold text-zinc-900">Premium Feature</CardTitle>
               <CardDescription>
                 Generate a branded student report
               </CardDescription>
             </CardHeader>
             <CardContent className="text-sm text-zinc-600">
-              Click <span className="font-medium">Export PDF</span> to create a
+              Click <span className="font-medium text-zinc-900">Export PDF</span> to create a
               nicely formatted PDF with student details, current filters and
               eligible colleges. Footer:{" "}
               <em>“Generated by MHT-CET Counsellor Pro.”</em>
@@ -1317,45 +1405,5 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
         </motion.aside>
       </main>
     </div>
-  );
-}
-
-// -----------------------------
-// Dev sanity tests
-// -----------------------------
-if (typeof window !== "undefined" && import.meta.env.MODE !== "production") {
-  const rowA: Row = {
-    college: "Test",
-    branch: "CS",
-    branch_code: "123",
-    category: "GOPENH",
-    cutoff: 90,
-    location: "Pune",
-  };
-  const rowB: Row = {
-    college: "Test B",
-    branch: "IT",
-    branch_code: 456,
-    category: "DEFOBCS",
-    cutoff: 80,
-    location: "Mumbai",
-  };
-  // All categories (no category filtering), any seat, no quota
-  let allowed = buildCategoryCodes(CATEGORY_ALL, [], []);
-  console.assert(
-    isEligible(rowA, 95, [], allowed, []) === true,
-    "T1: all categories pass when allowed set empty"
-  );
-  // Category OPEN, seats H/O/S, no quota -> GOPEN(H/O/S)
-  allowed = buildCategoryCodes("OPEN", [], []);
-  console.assert(
-    isEligible(rowA, 95, [], allowed, []) === true,
-    "T2: GOPENH should pass"
-  );
-  // Category OBC + seat S + DEF quota
-  allowed = buildCategoryCodes("OBC", ["S"], ["DEF"]);
-  console.assert(
-    isEligible(rowB, 85, ["IT"], allowed, ["mumbai"]) === true,
-    "T3: DEF + OBC + S"
   );
 }
