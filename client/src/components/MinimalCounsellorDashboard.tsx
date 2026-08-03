@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useTransition } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   Download,
   FileSpreadsheet,
@@ -12,6 +12,14 @@ import {
   MapPin,
   Layers,
   RotateCcw,
+  Star,
+  Scale,
+  FileText,
+  Check,
+  Trash2,
+  ShieldCheck,
+  Target,
+  Zap,
 } from "lucide-react";
 import {
   LineChart,
@@ -233,14 +241,16 @@ const usePagination = (data: Row[], pageSize: number) => {
 // -----------------------------
 // Subcomponents
 // -----------------------------
-function HeaderBar() {
+function HeaderBar({ shortlistCount }: { shortlistCount: number }) {
   return (
-    <header className="w-full sticky top-0 z-30 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-zinc-200">
+    <header className="w-full sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-zinc-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Layers className="h-6 w-6 text-zinc-900" />
+          <div className="p-2 bg-zinc-900 text-white rounded-lg">
+            <Layers className="h-5 w-5" />
+          </div>
           <div>
-            <p className="font-semibold leading-tight text-zinc-900">
+            <p className="font-bold leading-tight text-zinc-900">
               MHT-CET Counsellor Pro
             </p>
             <p className="text-xs text-zinc-500">
@@ -248,13 +258,75 @@ function HeaderBar() {
             </p>
           </div>
         </div>
-        <div className="hidden sm:flex items-center">
-          <Badge variant="secondary" className="text-[11px] font-medium text-zinc-600 bg-zinc-100 border border-zinc-200">
+
+        <div className="flex items-center gap-2">
+          {shortlistCount > 0 && (
+            <Badge className="bg-amber-50 text-amber-800 border-amber-300 font-semibold gap-1 px-2.5 py-1 text-xs">
+              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+              {shortlistCount} Shortlisted
+            </Badge>
+          )}
+          <Badge variant="secondary" className="hidden sm:inline-flex text-xs text-zinc-600 bg-zinc-100 border border-zinc-200">
             CAP Round 1 Dataset
           </Badge>
         </div>
       </div>
     </header>
+  );
+}
+
+// ---- Navigation Tabs ----
+type TabType = "finder" | "analytics" | "compare" | "report";
+
+function NavigationTabs({
+  activeTab,
+  setActiveTab,
+  shortlistCount,
+}: {
+  activeTab: TabType;
+  setActiveTab: (t: TabType) => void;
+  shortlistCount: number;
+}) {
+  const tabs = [
+    { id: "finder" as TabType, label: "Cutoff Finder", icon: Search },
+    { id: "analytics" as TabType, label: "Analytics & Trends", icon: BarChart3 },
+    { id: "compare" as TabType, label: "Compare Colleges", icon: Scale },
+    {
+      id: "report" as TabType,
+      label: "Report Generator",
+      icon: FileText,
+      badge: shortlistCount > 0 ? shortlistCount : undefined,
+    },
+  ];
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+      <div className="flex items-center gap-1.5 p-1 bg-zinc-100/80 rounded-xl border border-zinc-200/80 overflow-x-auto">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-all shrink-0 ${
+                isActive
+                  ? "bg-white text-zinc-900 shadow-xs font-semibold"
+                  : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
+              }`}
+            >
+              <Icon className={`h-4 w-4 ${isActive ? "text-zinc-900" : "text-zinc-500"}`} />
+              <span>{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span className="ml-1 px-1.5 py-0.2 rounded-full bg-zinc-900 text-white text-[10px] font-bold">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -326,7 +398,7 @@ const Filters = React.memo(function Filters({
       : `${quotas.length} selected`;
 
   return (
-    <Card className="shadow-sm border border-zinc-200">
+    <Card className="shadow-xs border border-zinc-200">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
           <Search className="h-4 w-4" /> Search Filters
@@ -539,7 +611,6 @@ const Filters = React.memo(function Filters({
 
         {/* Row 2: Branch & District Multi-selects */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          {/* Branch Multi-select */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold text-zinc-700">Branch</Label>
@@ -610,7 +681,6 @@ const Filters = React.memo(function Filters({
             </Popover>
           </div>
 
-          {/* Districts Multi-select */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label className="text-xs font-semibold text-zinc-700">Districts</Label>
@@ -733,6 +803,9 @@ export type ResultsProps = {
   sortKey: "cutoff" | "college" | "branch";
   setSortKey: (k: "cutoff" | "college" | "branch") => void;
   setSortAsc: (updater: (prev: boolean) => boolean) => void;
+  shortlist: Row[];
+  toggleShortlist: (r: Row) => void;
+  onCompareAdd: (r: Row) => void;
 };
 
 const Results = React.memo(function Results({
@@ -747,13 +820,21 @@ const Results = React.memo(function Results({
   sortKey,
   setSortKey,
   setSortAsc,
+  shortlist,
+  toggleShortlist,
+  onCompareAdd,
 }: ResultsProps) {
+  const isShortlisted = (r: Row) =>
+    shortlist.some((x) => x.college === r.college && x.branch === r.branch);
+
   return (
-    <Card className="shadow-sm border border-zinc-200">
+    <Card className="shadow-xs border border-zinc-200">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
-          <School className="h-4 w-4" /> Results: {filteredSorted.length}{" "}
-          Eligible Colleges (Top {pageSize})
+        <CardTitle className="text-base flex items-center justify-between text-zinc-900">
+          <div className="flex items-center gap-2">
+            <School className="h-4 w-4 text-zinc-700" />
+            <span>Results: {filteredSorted.length} Eligible Colleges (Top {pageSize})</span>
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -768,108 +849,145 @@ const Results = React.memo(function Results({
         )}
         {hasLoaded && !loading && (
           <>
-            <div className="flex items-center gap-2 mb-3 text-sm text-zinc-600 flex-wrap">
-              <span>Sort by:</span>
-              <button
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
-                  sortKey === "cutoff"
-                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
-                    : "bg-white border-zinc-200 hover:bg-zinc-50"
-                }`}
-                onClick={() => {
-                  setSortKey("cutoff");
-                  setSortAsc((k) => (sortKey === "cutoff" ? !k : false));
-                }}
-              >
-                Cutoff{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "cutoff" ? "opacity-100" : "opacity-40"
+            <div className="flex items-center justify-between gap-2 mb-3 text-sm text-zinc-600 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span>Sort by:</span>
+                <button
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                    sortKey === "cutoff"
+                      ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                      : "bg-white border-zinc-200 hover:bg-zinc-50"
                   }`}
-                />
-              </button>
-              <button
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
-                  sortKey === "college"
-                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
-                    : "bg-white border-zinc-200 hover:bg-zinc-50"
-                }`}
-                onClick={() => {
-                  setSortKey("college");
-                  setSortAsc((k) => (sortKey === "college" ? !k : true));
-                }}
-              >
-                College{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "college" ? "opacity-100" : "opacity-40"
+                  onClick={() => {
+                    setSortKey("cutoff");
+                    setSortAsc((k) => (sortKey === "cutoff" ? !k : false));
+                  }}
+                >
+                  Cutoff{" "}
+                  <ChevronDown
+                    className={`h-3 w-3 ${
+                      sortKey === "cutoff" ? "opacity-100" : "opacity-40"
+                    }`}
+                  />
+                </button>
+                <button
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                    sortKey === "college"
+                      ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                      : "bg-white border-zinc-200 hover:bg-zinc-50"
                   }`}
-                />
-              </button>
-              <button
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
-                  sortKey === "branch"
-                    ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
-                    : "bg-white border-zinc-200 hover:bg-zinc-50"
-                }`}
-                onClick={() => {
-                  setSortKey("branch");
-                  setSortAsc((k) => (sortKey === "branch" ? !k : true));
-                }}
-              >
-                Branch{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "branch" ? "opacity-100" : "opacity-40"
+                  onClick={() => {
+                    setSortKey("college");
+                    setSortAsc((k) => (sortKey === "college" ? !k : true));
+                  }}
+                >
+                  College{" "}
+                  <ChevronDown
+                    className={`h-3 w-3 ${
+                      sortKey === "college" ? "opacity-100" : "opacity-40"
+                    }`}
+                  />
+                </button>
+                <button
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border text-xs font-medium transition-colors ${
+                    sortKey === "branch"
+                      ? "bg-zinc-100 border-zinc-300 font-semibold text-zinc-900"
+                      : "bg-white border-zinc-200 hover:bg-zinc-50"
                   }`}
-                />
-              </button>
+                  onClick={() => {
+                    setSortKey("branch");
+                    setSortAsc((k) => (sortKey === "branch" ? !k : true));
+                  }}
+                >
+                  Branch{" "}
+                  <ChevronDown
+                    className={`h-3 w-3 ${
+                      sortKey === "branch" ? "opacity-100" : "opacity-40"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <span className="text-xs text-zinc-400">
+                Click star to shortlist for PDF report
+              </span>
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10 text-center">Save</TableHead>
                   <TableHead className="min-w-[220px]">College Name</TableHead>
                   <TableHead>Branch</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Cutoff %</TableHead>
                   <TableHead>Branch Code</TableHead>
                   <TableHead className="min-w-[120px]">Location</TableHead>
+                  <TableHead className="text-right">Compare</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {current.map((r, idx) => (
-                  <TableRow key={`${r.college}-${r.branch}-${idx}`} className="hover:bg-zinc-50/80 transition-colors">
-                    <TableCell className="font-medium text-zinc-900">
-                      <div className="flex items-start gap-2">
-                        <Building2 className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
-                        <span>{r.college}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 text-zinc-700">
-                        <School className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                        <span>{displayLabel(normalizeOption(r.branch))}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className="font-medium">
-                        {displayLabel(normalizeOption(r.category))}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-bold text-zinc-900">
-                      {Number(r.cutoff).toFixed(2)}%
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-zinc-500">
-                      {String(r.branch_code ?? "-")}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1 text-zinc-600">
-                        <MapPin className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                        <span>{r.location ?? "-"}</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {current.map((r, idx) => {
+                  const starred = isShortlisted(r);
+                  return (
+                    <TableRow key={`${r.college}-${r.branch}-${idx}`} className="hover:bg-zinc-50/80 transition-colors">
+                      <TableCell className="text-center">
+                        <button
+                          type="button"
+                          onClick={() => toggleShortlist(r)}
+                          className="p-1 rounded hover:bg-zinc-100 transition-colors"
+                          title={starred ? "Remove from Shortlist" : "Add to Shortlist"}
+                        >
+                          <Star
+                            className={`h-4 w-4 ${
+                              starred
+                                ? "fill-amber-400 text-amber-500"
+                                : "text-zinc-300 hover:text-zinc-500"
+                            }`}
+                          />
+                        </button>
+                      </TableCell>
+                      <TableCell className="font-medium text-zinc-900">
+                        <div className="flex items-start gap-2">
+                          <Building2 className="h-4 w-4 text-zinc-400 shrink-0 mt-0.5" />
+                          <span>{r.college}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5 text-zinc-700">
+                          <School className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                          <span>{displayLabel(normalizeOption(r.branch))}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="font-medium">
+                          {displayLabel(normalizeOption(r.category))}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-zinc-900">
+                        {Number(r.cutoff).toFixed(2)}%
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-zinc-500">
+                        {String(r.branch_code ?? "-")}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1 text-zinc-600">
+                          <MapPin className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                          <span>{r.location ?? "-"}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => onCompareAdd(r)}
+                          className="h-7 px-2 text-xs font-normal text-zinc-600 hover:text-zinc-900"
+                        >
+                          + Compare
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
             {filteredSorted.length > pageSize && (
@@ -909,7 +1027,7 @@ const Results = React.memo(function Results({
   );
 });
 
-// ---- Quick Stats ----
+// ---- Quick Stats Component ----
 export type QuickStatsData = {
   count: number;
   top3: string[];
@@ -937,7 +1055,7 @@ const QuickStats = React.memo(function QuickStats({
       : `${appliedBranches.length} branches`;
 
   return (
-    <Card className="shadow-sm border border-zinc-200">
+    <Card className="shadow-xs border border-zinc-200">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
           <BarChart3 className="h-4 w-4" /> Quick Stats
@@ -1021,11 +1139,401 @@ const QuickStats = React.memo(function QuickStats({
   );
 });
 
+// ---- TAB 2: Full Analytics & Admission Chance Tiers ----
+function AnalyticsTabContent({
+  hasLoaded,
+  loading,
+  filteredSorted,
+  appliedPercentile,
+  quickStats,
+}: {
+  hasLoaded: boolean;
+  loading: boolean;
+  filteredSorted: Row[];
+  appliedPercentile: number;
+  quickStats: QuickStatsData;
+}) {
+  const tiers = useMemo(() => {
+    if (!filteredSorted.length) return { safe: [], target: [], reach: [] };
+    const safe: Row[] = [];
+    const target: Row[] = [];
+    const reach: Row[] = [];
+
+    filteredSorted.forEach((r) => {
+      const diff = appliedPercentile - r.cutoff;
+      if (diff >= 2.0) safe.push(r);
+      else if (diff >= -1.0 && diff < 2.0) target.push(r);
+      else reach.push(r);
+    });
+
+    return { safe, target, reach };
+  }, [filteredSorted, appliedPercentile]);
+
+  if (!hasLoaded && !loading) {
+    return (
+      <Card className="shadow-xs border border-zinc-200">
+        <CardContent className="p-8 text-center text-zinc-500 text-sm">
+          Run a cutoff search first to view detailed percentile analytics and admission probability tiers.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Admission Chance Breakdown Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="shadow-xs border border-emerald-200 bg-emerald-50/40">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="h-5 w-5 text-emerald-600" />
+              <CardTitle className="text-base text-emerald-950 font-bold">Safe Options</CardTitle>
+            </div>
+            <CardDescription className="text-xs text-emerald-700">
+              Cutoffs 2%+ below your percentile ({appliedPercentile}%)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-extrabold text-emerald-950">{tiers.safe.length}</p>
+            <p className="text-xs text-emerald-700 mt-1">High probability of admission</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-xs border border-amber-200 bg-amber-50/40">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <Target className="h-5 w-5 text-amber-600" />
+              <CardTitle className="text-base text-amber-950 font-bold">Target Options</CardTitle>
+            </div>
+            <CardDescription className="text-xs text-amber-700">
+              Cutoffs within ±1.5% of your percentile
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-extrabold text-amber-950">{tiers.target.length}</p>
+            <p className="text-xs text-amber-700 mt-1">Moderate competitive chance</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-xs border border-purple-200 bg-purple-50/40">
+          <CardHeader className="pb-2">
+            <div className="flex items-center gap-2">
+              <Zap className="h-5 w-5 text-purple-600" />
+              <CardTitle className="text-base text-purple-950 font-bold">Reach Options</CardTitle>
+            </div>
+            <CardDescription className="text-xs text-purple-700">
+              Slightly higher cutoff requirement
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-extrabold text-purple-950">{tiers.reach.length}</p>
+            <p className="text-xs text-purple-700 mt-1">Borderline option for CAP Round 2/3</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Full Width Line Chart */}
+      <QuickStats
+        hasLoaded={hasLoaded}
+        loading={loading}
+        appliedBranches={[]}
+        data={quickStats}
+      />
+    </div>
+  );
+}
+
+// ---- TAB 3: Side-by-Side Compare Colleges ----
+function CompareTabContent({
+  compareList,
+  onRemove,
+}: {
+  compareList: Row[];
+  onRemove: (r: Row) => void;
+}) {
+  if (compareList.length === 0) {
+    return (
+      <Card className="shadow-xs border border-zinc-200">
+        <CardContent className="p-8 text-center text-zinc-500 text-sm space-y-2">
+          <Scale className="h-8 w-8 text-zinc-400 mx-auto" />
+          <h3 className="font-semibold text-zinc-800">No Colleges Added for Comparison</h3>
+          <p className="text-xs text-zinc-500 max-w-md mx-auto">
+            Go to the <span className="font-medium text-zinc-900">Cutoff Finder</span> tab and click <span className="font-medium text-zinc-900">+ Compare</span> on any college row to compare them side-by-side.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="shadow-xs border border-zinc-200">
+      <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between">
+        <div>
+          <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
+            <Scale className="h-4 w-4" /> Side-by-Side Comparison ({compareList.length})
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Comparing cutoffs, branch codes, and locations
+          </CardDescription>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-0 overflow-x-auto">
+        <Table>
+          <TableHeader className="bg-zinc-50">
+            <TableRow>
+              <TableHead className="w-40">Attribute</TableHead>
+              {compareList.map((c, i) => (
+                <TableHead key={i} className="min-w-[220px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-zinc-900">{c.college}</span>
+                    <button
+                      onClick={() => onRemove(c)}
+                      className="text-zinc-400 hover:text-red-600 p-1"
+                      title="Remove"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <TableCell className="font-semibold text-xs text-zinc-500">Branch</TableCell>
+              {compareList.map((c, i) => (
+                <TableCell key={i} className="font-medium text-zinc-900">
+                  {displayLabel(normalizeOption(c.branch))}
+                </TableCell>
+              ))}
+            </TableRow>
+            <TableRow>
+              <TableCell className="font-semibold text-xs text-zinc-500">Cutoff Percentile</TableCell>
+              {compareList.map((c, i) => (
+                <TableCell key={i} className="font-bold text-zinc-900 text-sm">
+                  {Number(c.cutoff).toFixed(2)}%
+                </TableCell>
+              ))}
+            </TableRow>
+            <TableRow>
+              <TableCell className="font-semibold text-xs text-zinc-500">Category</TableCell>
+              {compareList.map((c, i) => (
+                <TableCell key={i}>
+                  <Badge variant="secondary">{displayLabel(normalizeOption(c.category))}</Badge>
+                </TableCell>
+              ))}
+            </TableRow>
+            <TableRow>
+              <TableCell className="font-semibold text-xs text-zinc-500">Branch Code</TableCell>
+              {compareList.map((c, i) => (
+                <TableCell key={i} className="font-mono text-xs text-zinc-600">
+                  {String(c.branch_code ?? "-")}
+                </TableCell>
+              ))}
+            </TableRow>
+            <TableRow>
+              <TableCell className="font-semibold text-xs text-zinc-500">Location / District</TableCell>
+              {compareList.map((c, i) => (
+                <TableCell key={i} className="text-zinc-700">
+                  {c.location ?? "-"}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---- TAB 4: Student Report Generator ----
+function ReportTabContent({
+  studentName,
+  appliedPercentile,
+  shortlist,
+  notes,
+  setNotes,
+  onExportPDF,
+  onExportExcel,
+  onRemoveShortlist,
+}: {
+  studentName: string;
+  appliedPercentile: number;
+  shortlist: Row[];
+  notes: string;
+  setNotes: (n: string) => void;
+  onExportPDF: () => void;
+  onExportExcel: () => void;
+  onRemoveShortlist: (r: Row) => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <Card className="shadow-xs border border-zinc-200 xl:col-span-2">
+        <CardHeader className="pb-3 border-b border-zinc-100">
+          <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
+            <FileText className="h-4 w-4" /> Branded Student Preference Report
+          </CardTitle>
+          <CardDescription>
+            Review shortlisted colleges and add counsellor notes before generating the PDF/CSV
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-6 pt-4">
+          <div className="bg-zinc-50 p-4 rounded-xl border border-zinc-200/80 space-y-2">
+            <div className="flex items-center justify-between text-xs text-zinc-600">
+              <span>Student Name: <b className="text-zinc-900">{studentName || "(Not provided)"}</b></span>
+              <span>Target Percentile: <b className="text-zinc-900">{appliedPercentile}%</b></span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-zinc-700">Counsellor Notes / Guidance</Label>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="e.g. Preferred Locations: Pune / Mumbai. Recommended CAP Options: CS, IT, ENTC."
+              className="w-full h-24 p-3 text-xs border border-zinc-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900"
+            />
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="text-xs font-bold text-zinc-700 uppercase tracking-wider">
+                Shortlisted Colleges ({shortlist.length})
+              </h4>
+              {shortlist.length === 0 && (
+                <span className="text-xs text-zinc-400">
+                  Star colleges in Cutoff Finder to add them here
+                </span>
+              )}
+            </div>
+
+            {shortlist.length > 0 ? (
+              <div className="border border-zinc-200 rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-zinc-50">
+                    <TableRow>
+                      <TableHead>College Name</TableHead>
+                      <TableHead>Branch</TableHead>
+                      <TableHead className="text-right">Cutoff %</TableHead>
+                      <TableHead className="w-10"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {shortlist.map((r, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="font-medium text-xs text-zinc-900">{r.college}</TableCell>
+                        <TableCell className="text-xs text-zinc-700">{displayLabel(normalizeOption(r.branch))}</TableCell>
+                        <TableCell className="text-right font-bold text-xs">{Number(r.cutoff).toFixed(2)}%</TableCell>
+                        <TableCell className="text-right">
+                          <button
+                            onClick={() => onRemoveShortlist(r)}
+                            className="text-zinc-400 hover:text-red-600 p-1"
+                            title="Remove"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : (
+              <div className="p-6 text-center text-xs text-zinc-500 border border-dashed border-zinc-200 rounded-lg">
+                No colleges bookmarked yet.
+              </div>
+            )}
+          </div>
+        </CardContent>
+
+        <CardFooter className="bg-zinc-50 border-t border-zinc-100 p-4 flex gap-2 justify-end">
+          <Button
+            onClick={onExportPDF}
+            className="gap-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium"
+          >
+            <Download className="h-4 w-4" /> Export Branded PDF Report
+          </Button>
+          <Button variant="outline" onClick={onExportExcel} className="gap-2">
+            <FileSpreadsheet className="h-4 w-4" /> Export CSV
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <div className="space-y-4">
+        <Card className="shadow-xs border border-zinc-200">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold text-zinc-900">PDF Report Summary</CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-zinc-600 space-y-3">
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-emerald-600" />
+              <span>Full cutoff eligibility breakdown</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-emerald-600" />
+              <span>Includes student percentile & target notes</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-emerald-600" />
+              <span>CAP Round 1 official data footer</span>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 // -----------------------------
 // Main Component
 // -----------------------------
 export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   const [, startTransition] = useTransition();
+
+  // Navigation State
+  const [activeTab, setActiveTab] = useState<TabType>("finder");
+
+  // Shortlist State
+  const [shortlist, setShortlist] = useState<Row[]>([]);
+  // Compare State
+  const [compareList, setCompareList] = useState<Row[]>([]);
+  // Counsellor Notes State
+  const [notes, setNotes] = useState("");
+
+  const toggleShortlist = (r: Row) => {
+    setShortlist((prev) => {
+      const exists = prev.some(
+        (x) => x.college === r.college && x.branch === r.branch
+      );
+      if (exists) {
+        return prev.filter(
+          (x) => !(x.college === r.college && x.branch === r.branch)
+        );
+      }
+      return [...prev, r];
+    });
+  };
+
+  const handleCompareAdd = (r: Row) => {
+    setCompareList((prev) => {
+      if (prev.some((x) => x.college === r.college && x.branch === r.branch))
+        return prev;
+      if (prev.length >= 4) {
+        alert("You can compare up to 4 colleges at a time.");
+        return prev;
+      }
+      return [...prev, r];
+    });
+    setActiveTab("compare");
+  };
+
+  const handleCompareRemove = (r: Row) => {
+    setCompareList((prev) =>
+      prev.filter((x) => !(x.college === r.college && x.branch === r.branch))
+    );
+  };
 
   const [facets, setFacets] = useState<{
     branches: string[];
@@ -1263,7 +1771,8 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   };
 
   const handleExportExcel = () => {
-    const csv = toCSV(filteredSorted);
+    const listToExport = shortlist.length > 0 ? shortlist : filteredSorted;
+    const csv = toCSV(listToExport);
     saveBlob(csv, `eligible-colleges-${Date.now()}.csv`);
   };
 
@@ -1288,10 +1797,16 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
         applied.seatPools.length ? applied.seatPools.join("/") : "Any"
       } | Quota: ${applied.quotas.length ? applied.quotas.join("/") : "None"}`;
       doc.text(meta, 40, 60);
-      doc.text("Cutoffs updated till CAP Round 1 (2025)", 40, 78);
+      if (notes) {
+        doc.setFontSize(10);
+        doc.text(`Notes: ${notes}`, 40, 78);
+      }
+      doc.text("Cutoffs updated till CAP Round 1 (2025)", 40, notes ? 94 : 78);
+
+      const listToExport = shortlist.length > 0 ? shortlist : filteredSorted;
 
       autoTable(doc, {
-        startY: 100,
+        startY: notes ? 110 : 96,
         head: [
           [
             "College",
@@ -1302,7 +1817,7 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             "Location",
           ],
         ],
-        body: filteredSorted.map((r) => [
+        body: listToExport.map((r) => [
           r.college,
           displayLabel(normalizeOption(r.branch)),
           String(r.branch_code ?? "-"),
@@ -1328,81 +1843,150 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50/50">
-      <HeaderBar />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <motion.section
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="xl:col-span-2 space-y-6"
-        >
-          <Filters
-            studentName={studentName}
-            setStudentName={setStudentName}
-            percentileInput={percentileInput}
-            setPercentileInput={setPercentileInput}
-            branchInput={branchInput}
-            setBranchInput={setBranchInput}
-            districtInput={districtInput}
-            setDistrictInput={setDistrictInput}
-            categoryBase={categoryBase}
-            setCategoryBase={setCategoryBase}
-            seatPools={seatPoolsInput}
-            setSeatPools={setSeatPools}
-            quotas={quotaInput}
-            setQuotas={setQuotas}
-            BRANCHES={BRANCHES}
-            DISTRICTS={DISTRICTS}
-            hasLoaded={hasLoaded}
-            loading={loading}
-            loadError={loadError}
-            onSearch={handleSearch}
-            onReset={handleReset}
-            onExportPDF={handleExportPDF}
-            onExportExcel={handleExportExcel}
-          />
-          <Results
-            hasLoaded={hasLoaded}
-            loading={loading}
-            filteredSorted={filteredSorted}
-            current={current}
-            pageSize={pageSize}
-            page={page}
-            totalPages={totalPages}
-            setPage={setPage}
-            sortKey={sortKey}
-            setSortKey={setSortKey}
-            setSortAsc={setSortAsc}
-          />
-        </motion.section>
-        <motion.aside
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.05 }}
-          className="space-y-6"
-        >
-          <QuickStats
-            hasLoaded={hasLoaded}
-            loading={loading}
-            appliedBranches={applied.branches}
-            data={quickStats}
-          />
-          <Card className="shadow-sm border border-zinc-200">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-semibold text-zinc-900">Premium Feature</CardTitle>
-              <CardDescription>
-                Generate a branded student report
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="text-sm text-zinc-600">
-              Click <span className="font-medium text-zinc-900">Export PDF</span> to create a
-              nicely formatted PDF with student details, current filters and
-              eligible colleges. Footer:{" "}
-              <em>“Generated by MHT-CET Counsellor Pro.”</em>
-            </CardContent>
-          </Card>
-        </motion.aside>
+    <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50/50 pb-12">
+      <HeaderBar shortlistCount={shortlist.length} />
+
+      <NavigationTabs
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        shortlistCount={shortlist.length}
+      />
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <AnimatePresence mode="wait">
+          {activeTab === "finder" && (
+            <motion.div
+              key="finder"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="grid grid-cols-1 xl:grid-cols-3 gap-6"
+            >
+              <div className="xl:col-span-2 space-y-6">
+                <Filters
+                  studentName={studentName}
+                  setStudentName={setStudentName}
+                  percentileInput={percentileInput}
+                  setPercentileInput={setPercentileInput}
+                  branchInput={branchInput}
+                  setBranchInput={setBranchInput}
+                  districtInput={districtInput}
+                  setDistrictInput={setDistrictInput}
+                  categoryBase={categoryBase}
+                  setCategoryBase={setCategoryBase}
+                  seatPools={seatPoolsInput}
+                  setSeatPools={setSeatPools}
+                  quotas={quotaInput}
+                  setQuotas={setQuotas}
+                  BRANCHES={BRANCHES}
+                  DISTRICTS={DISTRICTS}
+                  hasLoaded={hasLoaded}
+                  loading={loading}
+                  loadError={loadError}
+                  onSearch={handleSearch}
+                  onReset={handleReset}
+                  onExportPDF={handleExportPDF}
+                  onExportExcel={handleExportExcel}
+                />
+                <Results
+                  hasLoaded={hasLoaded}
+                  loading={loading}
+                  filteredSorted={filteredSorted}
+                  current={current}
+                  pageSize={pageSize}
+                  page={page}
+                  totalPages={totalPages}
+                  setPage={setPage}
+                  sortKey={sortKey}
+                  setSortKey={setSortKey}
+                  setSortAsc={setSortAsc}
+                  shortlist={shortlist}
+                  toggleShortlist={toggleShortlist}
+                  onCompareAdd={handleCompareAdd}
+                />
+              </div>
+
+              <div className="space-y-6">
+                <QuickStats
+                  hasLoaded={hasLoaded}
+                  loading={loading}
+                  appliedBranches={applied.branches}
+                  data={quickStats}
+                />
+                <Card className="shadow-xs border border-zinc-200">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base font-semibold text-zinc-900">
+                      Shortlist & Report Hint
+                    </CardTitle>
+                    <CardDescription>
+                      Star colleges to compile a preference list
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="text-xs text-zinc-600 space-y-2">
+                    <p>
+                      Click the <Star className="h-3 w-3 inline text-amber-500 fill-amber-400" /> icon on any row to bookmark options. Switch to the <span className="font-semibold text-zinc-900">Report Generator</span> tab to export your custom shortlist.
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+            </motion.div>
+          )}
+
+          {activeTab === "analytics" && (
+            <motion.div
+              key="analytics"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <AnalyticsTabContent
+                hasLoaded={hasLoaded}
+                loading={loading}
+                filteredSorted={filteredSorted}
+                appliedPercentile={applied.percentile}
+                quickStats={quickStats}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "compare" && (
+            <motion.div
+              key="compare"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <CompareTabContent
+                compareList={compareList}
+                onRemove={handleCompareRemove}
+              />
+            </motion.div>
+          )}
+
+          {activeTab === "report" && (
+            <motion.div
+              key="report"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <ReportTabContent
+                studentName={studentName}
+                appliedPercentile={applied.percentile}
+                shortlist={shortlist}
+                notes={notes}
+                setNotes={setNotes}
+                onExportPDF={handleExportPDF}
+                onExportExcel={handleExportExcel}
+                onRemoveShortlist={toggleShortlist}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
     </div>
   );
