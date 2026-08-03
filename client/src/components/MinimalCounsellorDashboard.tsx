@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState, useTransition } from "react";
-import { useAuth } from "@/auth/AuthContext";
 import { motion } from "framer-motion";
 import {
   Download,
   FileSpreadsheet,
-  LogOut,
   Search,
   BarChart3,
   ChevronDown,
@@ -245,7 +243,6 @@ const usePagination = (data: Row[], pageSize: number) => {
 // Subcomponents
 // -----------------------------
 function HeaderBar() {
-  const { signOut } = useAuth();
   return (
     <header className="w-full sticky top-0 z-30 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
@@ -259,19 +256,6 @@ function HeaderBar() {
               Cutoffs updated till CAP Round 1 (2025)
             </p>
           </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <Badge variant="secondary" className="hidden sm:inline-flex">
-            Counsellor: You
-          </Badge>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            onClick={signOut}
-          >
-            <LogOut className="h-4 w-4" /> Logout
-          </Button>
         </div>
       </div>
     </header>
