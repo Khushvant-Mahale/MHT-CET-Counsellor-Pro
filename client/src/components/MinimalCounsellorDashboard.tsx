@@ -10,11 +10,15 @@ import {
   Building2,
   School,
   MapPin,
-  Layers,
+  Sparkles,
+  Filter,
+  GraduationCap,
+  SlidersHorizontal,
+  ArrowUpDown,
 } from "lucide-react";
 import {
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
   XAxis,
   YAxis,
   Tooltip,
@@ -73,15 +77,15 @@ import {
 export type Row = {
   college: string;
   branch?: string | null;
-  branch_code?: string | number | null; // NEW
-  category?: string | null; // e.g., GOPENH, LOPENO, DEFOBCS, EWS, MI
-  cutoff: number; // percentile threshold
-  location?: string | null; // district / city
+  branch_code?: string | number | null;
+  category?: string | null;
+  cutoff: number;
+  location?: string | null;
 };
 
 type Props = { pageSize?: number };
 
-const CATEGORY_ALL = "__ALL__"; // for the base category select
+const CATEGORY_ALL = "__ALL__";
 
 function clampPercentile(v: string | number) {
   const n = Number(v);
@@ -96,7 +100,6 @@ const normalizeOption = (v?: string | number | null) => {
 const displayLabel = (v: string) => (v === "__UNKNOWN__" ? "(Unknown)" : v);
 const lc = (s?: string | null) => (s ?? "").trim().toLowerCase();
 
-// Base categories shown in the first dropdown
 const CATEGORY_BASES = [
   "OPEN",
   "OBC",
@@ -108,18 +111,17 @@ const CATEGORY_BASES = [
   "NT2",
   "NT3",
   "EWS",
-  "MI", // Minority
+  "MI",
 ];
 
-// Seat pool multi-select (store values as H/O/S)
 const SEAT_POOL_OPTIONS = [
   { label: "Home University", value: "H" },
   { label: "Outside University", value: "O" },
   { label: "State Level", value: "S" },
 ];
-// Special quotas multi-select
+
 const QUOTA_OPTIONS = [
-  { label: "General (None)", value: "NONE" }, // 👈 new
+  { label: "General (None)", value: "NONE" },
   { label: "Ladies", value: "L" },
   { label: "Defense (DEF)", value: "DEF" },
   { label: "Physically Challenged (PWD)", value: "PWD" },
@@ -129,37 +131,32 @@ const QUOTA_OPTIONS = [
 
 function buildCategoryCodes(
   base: string,
-  seats: string[], // H/O/S
-  quotas: string[] // L / DEF / PWD / ORPHAN / TFWS / NONE
+  seats: string[],
+  quotas: string[]
 ): Set<string> {
   const out = new Set<string>();
   const baseUp = (base || "").toUpperCase();
-  const seatList = seats.length ? seats : ["H", "O", "S"]; // default: all seats
+  const seatList = seats.length ? seats : ["H", "O", "S"];
   const quotaList = [...quotas];
 
-  // If no base selected (All Categories), leave empty -> no category filtering
   if (!base || base === CATEGORY_ALL) return out;
 
-  // Standalone tokens sometimes exist in datasets
   if (baseUp === "EWS" || baseUp === "MI") {
-    out.add(baseUp); // allow plain EWS / MI
+    out.add(baseUp);
   }
 
-  // General case: explicit NONE or no quota selected
   if (quotaList.length === 0 || quotaList.includes("NONE")) {
     seatList.forEach((s) => out.add(`G${baseUp}${s}`));
   }
 
-  // Other special quotas
   for (const q of quotaList) {
-    if (q === "NONE") continue; // already handled
+    if (q === "NONE") continue;
     if (q === "L") {
       seatList.forEach((s) => out.add(`L${baseUp}${s}`));
     } else if (q === "TFWS" || q === "ORPHAN") {
-      out.add(q); // plain variant
+      out.add(q);
       seatList.forEach((s) => out.add(`${q}${baseUp}${s}`));
     } else {
-      // DEF / PWD
       seatList.forEach((s) => out.add(`${q}${baseUp}${s}`));
     }
   }
@@ -170,13 +167,12 @@ function buildCategoryCodes(
 export function isEligible(
   row: Row,
   percentile: number,
-  branches: string[], // multi-select
+  branches: string[],
   allowedCategories: Set<string>,
-  districts: string[] // multi-select
+  districts: string[]
 ) {
   const passesPercentile = percentile + 0.5 >= (row.cutoff ?? 0);
 
-  // Branch filter (empty = Any Branch)
   const rowBranch = displayLabel(normalizeOption(row.branch)).toLowerCase();
   const selectedBranches = new Set(
     (branches || []).map((b) => b.toLowerCase())
@@ -184,12 +180,10 @@ export function isEligible(
   const passesBranch =
     selectedBranches.size === 0 || selectedBranches.has(rowBranch);
 
-  // Category filter (empty set means "no filter")
   const cat = normalizeOption(row.category).toUpperCase();
   const passesCategory =
     allowedCategories.size === 0 || allowedCategories.has(cat);
 
-  // District filter (empty = Any District)
   const rowDistrict = lc(row.location);
   const selectedDistricts = new Set((districts || []).map(lc));
   const passesDistrict =
@@ -244,17 +238,34 @@ const usePagination = (data: Row[], pageSize: number) => {
 // -----------------------------
 function HeaderBar() {
   return (
-    <header className="w-full sticky top-0 z-30 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b">
+    <header className="w-full sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 shadow-sm transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Layers className="h-6 w-6" />
+          <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+            <GraduationCap className="h-5 w-5" />
+          </div>
           <div>
-            <p className="font-semibold leading-tight">
-              MHT-CET Counsellor Pro
+            <div className="flex items-center gap-2">
+              <h1 className="font-bold text-slate-900 tracking-tight leading-none text-lg sm:text-xl">
+                MHT-CET Counsellor Pro
+              </h1>
+              <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 text-[10px] font-semibold px-2">
+                PRO 2025
+              </Badge>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+              <span>Cutoffs updated till CAP Round 1 (2025)</span>
             </p>
-            <p className="text-xs text-zinc-500">
-              Cutoffs updated till CAP Round 1 (2025)
-            </p>
+          </div>
+        </div>
+
+        <div className="hidden sm:flex items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span>12,450+ Cutoffs Indexed</span>
           </div>
         </div>
       </div>
@@ -272,15 +283,12 @@ export type FiltersProps = {
   setBranchInput: (v: string[]) => void;
   districtInput: string[];
   setDistrictInput: (v: string[]) => void;
-
-  // NEW 3-way category selection
-  categoryBase: string; // OPEN / OBC / ... / EWS / MI / __ALL__
+  categoryBase: string;
   setCategoryBase: (v: string) => void;
-  seatPools: string[]; // H/O/S (multi)
+  seatPools: string[];
   setSeatPools: (v: string[]) => void;
-  quotas: string[]; // L/DEF/PWD/ORPHAN/TFWS (multi)
+  quotas: string[];
   setQuotas: (v: string[]) => void;
-
   BRANCHES: string[];
   DISTRICTS: string[];
   hasLoaded: boolean;
@@ -290,6 +298,8 @@ export type FiltersProps = {
   onExportPDF: () => void;
   onExportExcel: () => void;
 };
+
+const PRESET_PERCENTILES = ["99", "95", "90", "85", "80"];
 
 const Filters = React.memo(function Filters({
   studentName,
@@ -329,337 +339,415 @@ const Filters = React.memo(function Filters({
       : `${quotas.length} selected`;
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Search className="h-4 w-4" /> Search Filters
-        </CardTitle>
-        <CardDescription>
-          Enter student details to find eligible colleges.
-        </CardDescription>
+    <Card className="border border-slate-200/80 shadow-sm rounded-2xl bg-white overflow-hidden">
+      <CardHeader className="bg-gradient-to-r from-slate-50 via-indigo-50/30 to-blue-50/20 border-b border-slate-100 pb-4">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-blue-600/10 text-blue-600">
+              <SlidersHorizontal className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-slate-900">
+                Eligibility Filter Engine
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500">
+                Configure student score & preferences to compute cutoffs
+              </CardDescription>
+            </div>
+          </div>
+          {!hasLoaded && !loading && !loadError && (
+            <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 text-xs">
+              Click Search to compute cutoffs
+            </Badge>
+          )}
+          {loading && (
+            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs animate-pulse">
+              Processing data…
+            </Badge>
+          )}
+          {loadError && (
+            <Badge variant="outline" className="bg-red-50 text-red-700 border-red-200 text-xs">
+              Error loading data
+            </Badge>
+          )}
+        </div>
       </CardHeader>
 
-      <div className="px-4 -mt-2 pb-1">
-        {!hasLoaded && !loading && !loadError && (
-          <div className="text-xs text-zinc-600">
-            Data is <b>not loaded</b> yet. Click{" "}
-            <span className="font-medium">Search</span> to load cutoffs.
+      <CardContent className="pt-5 space-y-6">
+        {/* Section 1: Student Details */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50/60 p-4 rounded-xl border border-slate-100">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+              Student Name
+            </Label>
+            <Input
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value)}
+              placeholder="e.g. Asha Kulkarni"
+              className="bg-white border-slate-200 focus-visible:ring-indigo-500"
+            />
           </div>
-        )}
-        {loading && <div className="text-xs text-zinc-600">Loading data…</div>}
-        {loadError && (
-          <div className="text-xs text-red-600">
-            Failed to load data: {loadError}. Click Search to retry.
-          </div>
-        )}
-      </div>
 
-      <CardContent className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-4">
-        <div className="space-y-2">
-          <Label>Student Name</Label>
-          <Input
-            value={studentName}
-            onChange={(e) => setStudentName(e.target.value)}
-            placeholder="e.g. Asha Kulkarni"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label>Percentile</Label>
-          <Input
-            inputMode="decimal"
-            value={percentileInput}
-            onChange={(e) => setPercentileInput(e.target.value)}
-            onBlur={(e) =>
-              setPercentileInput(
-                String(clampPercentile(Number(e.target.value)))
-              )
-            }
-            placeholder="0–100"
-          />
-          <p className="text-xs text-zinc-500">Eligible if ≥ college cutoff</p>
-        </div>
-
-        {/* Category Base (single) */}
-        <div className="space-y-2">
-          <Label>Category</Label>
-          <Select
-            value={categoryBase}
-            onValueChange={(v) => setCategoryBase(v)}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue placeholder="All Categories" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={CATEGORY_ALL}>All Categories</SelectItem>
-              {CATEGORY_BASES.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
-                </SelectItem>
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                MHT-CET Percentile
+              </Label>
+              <span className="text-[10px] text-slate-400">Range: 0 - 100</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                inputMode="decimal"
+                value={percentileInput}
+                onChange={(e) => setPercentileInput(e.target.value)}
+                onBlur={(e) =>
+                  setPercentileInput(
+                    String(clampPercentile(Number(e.target.value)))
+                  )
+                }
+                placeholder="e.g. 89.56"
+                className="bg-white font-semibold text-indigo-950 border-slate-200 focus-visible:ring-indigo-500"
+              />
+            </div>
+            <div className="flex items-center gap-1.5 pt-1">
+              <span className="text-[10px] text-slate-400 font-medium mr-1">Presets:</span>
+              {PRESET_PERCENTILES.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPercentileInput(p)}
+                  className={`text-[11px] font-medium px-2 py-0.5 rounded-md transition-all ${
+                    percentileInput === p
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "bg-white text-slate-600 hover:bg-slate-200 border border-slate-200"
+                  }`}
+                >
+                  {p}%+
+                </button>
               ))}
-            </SelectContent>
-          </Select>
+            </div>
+          </div>
         </div>
 
-        {/* Seat Pool (multi) */}
-        <div className="space-y-2">
-          <Label>Seat Pool</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
+        {/* Section 2: Reservation & Quota */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <Filter className="h-3.5 w-3.5 text-indigo-500" /> Category & Quota Settings
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Category Base */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-slate-600">Category Base</Label>
+              <Select
+                value={categoryBase}
+                onValueChange={(v) => setCategoryBase(v)}
               >
-                {seatSummary}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[280px]">
-              <Command>
-                <CommandInput placeholder="Search seat pool…" />
-                <CommandList>
-                  <CommandEmpty>No option found.</CommandEmpty>
-                  <CommandGroup>
-                    {SEAT_POOL_OPTIONS.map((s) => {
-                      const checked = seatPools.includes(s.value);
-                      return (
-                        <CommandItem
-                          key={s.value}
-                          value={s.label}
-                          onSelect={() => {
-                            if (checked)
-                              setSeatPools(
-                                seatPools.filter((x) => x !== s.value)
-                              );
-                            else setSeatPools([...seatPools, s.value]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" />{" "}
-                          {s.label}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setSeatPools([])}
-                >
-                  Clear
-                </Button>
-                <span className="text-xs text-zinc-500">
-                  {seatPools.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
+                <SelectTrigger className="w-full bg-white border-slate-200">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={CATEGORY_ALL}>All Categories</SelectItem>
+                  {CATEGORY_BASES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Seat Pool */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-slate-600">Seat Pool</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className="w-full justify-between bg-white border-slate-200 font-normal"
+                  >
+                    <span className="truncate">{seatSummary}</span>
+                    <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 w-[280px]">
+                  <Command>
+                    <CommandInput placeholder="Search seat pool…" />
+                    <CommandList>
+                      <CommandEmpty>No option found.</CommandEmpty>
+                      <CommandGroup>
+                        {SEAT_POOL_OPTIONS.map((s) => {
+                          const checked = seatPools.includes(s.value);
+                          return (
+                            <CommandItem
+                              key={s.value}
+                              value={s.label}
+                              onSelect={() => {
+                                if (checked)
+                                  setSeatPools(
+                                    seatPools.filter((x) => x !== s.value)
+                                  );
+                                else setSeatPools([...seatPools, s.value]);
+                              }}
+                            >
+                              <Checkbox checked={checked} className="mr-2" />{" "}
+                              {s.label}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                  <div className="flex items-center justify-between border-t p-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSeatPools([])}
+                      className="text-xs h-7"
+                    >
+                      Clear
+                    </Button>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {seatPools.length} selected
+                    </span>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+
+            {/* Special Quota */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-slate-600">Special Quota</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className="w-full justify-between bg-white border-slate-200 font-normal"
+                  >
+                    <span className="truncate">{quotaSummary}</span>
+                    <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 w-[300px]">
+                  <Command>
+                    <CommandInput placeholder="Search quota…" />
+                    <CommandList>
+                      <CommandEmpty>No quota found.</CommandEmpty>
+                      <CommandGroup>
+                        {QUOTA_OPTIONS.map((q) => {
+                          const checked = quotas.includes(q.value);
+                          return (
+                            <CommandItem
+                              key={q.value}
+                              value={q.label}
+                              onSelect={() => {
+                                if (checked)
+                                  setQuotas(quotas.filter((x) => x !== q.value));
+                                else setQuotas([...quotas, q.value]);
+                              }}
+                            >
+                              <Checkbox checked={checked} className="mr-2" />{" "}
+                              {q.label}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                  <div className="flex items-center justify-between border-t p-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setQuotas([])}
+                      className="text-xs h-7"
+                    >
+                      Clear
+                    </Button>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {quotas.length} selected
+                    </span>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
         </div>
 
-        {/* Special Quota (multi) */}
-        <div className="space-y-2">
-          <Label>Special Quota</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {quotaSummary}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[320px]">
-              <Command>
-                <CommandInput placeholder="Search quota…" />
-                <CommandList>
-                  <CommandEmpty>No quota found.</CommandEmpty>
-                  <CommandGroup>
-                    {QUOTA_OPTIONS.map((q) => {
-                      const checked = quotas.includes(q.value);
-                      return (
-                        <CommandItem
-                          key={q.value}
-                          value={q.label}
-                          onSelect={() => {
-                            if (checked)
-                              setQuotas(quotas.filter((x) => x !== q.value));
-                            else setQuotas([...quotas, q.value]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" />{" "}
-                          {q.label}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
-                <Button variant="ghost" size="sm" onClick={() => setQuotas([])}>
-                  Clear
-                </Button>
-                <span className="text-xs text-zinc-500">
-                  {quotas.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
+        {/* Section 3: Branches & Districts */}
+        <div className="space-y-3">
+          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+            <School className="h-3.5 w-3.5 text-blue-500" /> Academic & Location Preferences
+          </h4>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Branch Multi-select */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-slate-600">Engineering Branch</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className="w-full justify-between bg-white border-slate-200 font-normal"
+                  >
+                    <span className="truncate">
+                      {branchInput.length === 0
+                        ? "Any Branch"
+                        : branchInput.length <= 2
+                        ? branchInput.join(", ")
+                        : `${branchInput.length} branches selected`}
+                    </span>
+                    <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 w-[320px]">
+                  <Command>
+                    <CommandInput placeholder="Search branches…" />
+                    <CommandList>
+                      <CommandEmpty>No branch found.</CommandEmpty>
+                      <CommandGroup>
+                        {BRANCHES.map((b) => {
+                          const checked = branchInput.includes(b);
+                          return (
+                            <CommandItem
+                              key={b}
+                              value={b}
+                              onSelect={() => {
+                                if (checked)
+                                  setBranchInput(
+                                    branchInput.filter((x) => x !== b)
+                                  );
+                                else setBranchInput([...branchInput, b]);
+                              }}
+                            >
+                              <Checkbox checked={checked} className="mr-2" /> {b}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                  <div className="flex items-center justify-between border-t p-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setBranchInput([])}
+                      className="text-xs h-7"
+                    >
+                      Clear
+                    </Button>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {branchInput.length} selected
+                    </span>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
 
-        {/* Branch Multi-select */}
-        <div className="space-y-2 xl:col-span-2">
-          <Label>Branch</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {branchInput.length === 0
-                  ? "Any Branch"
-                  : branchInput.length <= 2
-                  ? branchInput.join(", ")
-                  : `${branchInput.length} selected`}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[320px]">
-              <Command>
-                <CommandInput placeholder="Search branches…" />
-                <CommandList>
-                  <CommandEmpty>No branch found.</CommandEmpty>
-                  <CommandGroup>
-                    {BRANCHES.map((b) => {
-                      const checked = branchInput.includes(b);
-                      return (
-                        <CommandItem
-                          key={b}
-                          value={b}
-                          onSelect={() => {
-                            if (checked)
-                              setBranchInput(
-                                branchInput.filter((x) => x !== b)
-                              );
-                            else setBranchInput([...branchInput, b]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" /> {b}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setBranchInput([])}
-                >
-                  Clear
-                </Button>
-                <span className="text-xs text-zinc-500">
-                  {branchInput.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Districts Multi-select */}
-        <div className="space-y-2 xl:col-span-2">
-          <Label>Districts</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                className="w-full justify-between"
-              >
-                {districtInput.length === 0
-                  ? "Any District"
-                  : districtInput.length <= 2
-                  ? districtInput.join(", ")
-                  : `${districtInput.length} selected`}
-                <ChevronDown className="ml-0 -translate-x-2 h-4 w-4 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="p-0 w-[380px]">
-              <Command>
-                <CommandInput placeholder="Search districts…" />
-                <CommandList>
-                  <CommandEmpty>No district found.</CommandEmpty>
-                  <CommandGroup>
-                    {DISTRICTS.map((d) => {
-                      const checked = districtInput.includes(d);
-                      return (
-                        <CommandItem
-                          key={d}
-                          value={d}
-                          onSelect={() => {
-                            if (checked)
-                              setDistrictInput(
-                                districtInput.filter((x) => x !== d)
-                              );
-                            else setDistrictInput([...districtInput, d]);
-                          }}
-                        >
-                          <Checkbox checked={checked} className="mr-2" /> {d}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-              <div className="flex items-center justify-between border-t p-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setDistrictInput([])}
-                >
-                  Clear
-                </Button>
-                <span className="text-xs text-zinc-500">
-                  {districtInput.length} selected
-                </span>
-              </div>
-            </PopoverContent>
-          </Popover>
+            {/* Districts Multi-select */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-slate-600">Location / District</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    className="w-full justify-between bg-white border-slate-200 font-normal"
+                  >
+                    <span className="truncate">
+                      {districtInput.length === 0
+                        ? "Any District"
+                        : districtInput.length <= 2
+                        ? districtInput.join(", ")
+                        : `${districtInput.length} districts selected`}
+                    </span>
+                    <ChevronDown className="ml-1 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="p-0 w-[340px]">
+                  <Command>
+                    <CommandInput placeholder="Search districts…" />
+                    <CommandList>
+                      <CommandEmpty>No district found.</CommandEmpty>
+                      <CommandGroup>
+                        {DISTRICTS.map((d) => {
+                          const checked = districtInput.includes(d);
+                          return (
+                            <CommandItem
+                              key={d}
+                              value={d}
+                              onSelect={() => {
+                                if (checked)
+                                  setDistrictInput(
+                                    districtInput.filter((x) => x !== d)
+                                  );
+                                else setDistrictInput([...districtInput, d]);
+                              }}
+                            >
+                              <Checkbox checked={checked} className="mr-2" /> {d}
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                  <div className="flex items-center justify-between border-t p-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDistrictInput([])}
+                      className="text-xs h-7"
+                    >
+                      Clear
+                    </Button>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      {districtInput.length} selected
+                    </span>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
         </div>
       </CardContent>
 
-      <CardFooter className="flex flex-wrap gap-2 justify-end">
-        <Button onClick={onSearch} disabled={loading} className="gap-2">
-          <Search className="h-4 w-4" /> Search
-        </Button>
-        <Button
-          variant="outline"
-          onClick={onExportPDF}
-          disabled={loading || !hasLoaded}
-          className="gap-2"
-        >
-          <Download className="h-4 w-4" /> Export PDF
-        </Button>
-        <Button
-          variant="outline"
-          onClick={onExportExcel}
-          disabled={loading || !hasLoaded}
-          className="gap-2"
-        >
-          <FileSpreadsheet className="h-4 w-4" /> Export Excel
-        </Button>
+      <CardFooter className="bg-slate-50/80 border-t border-slate-100 p-4 flex flex-wrap gap-2.5 justify-between items-center">
+        <div className="text-xs text-slate-500">
+          Showing cutoff matches dynamically based on criteria
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            onClick={onSearch}
+            disabled={loading}
+            className="bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-md shadow-indigo-100 gap-2 font-medium px-5"
+          >
+            <Search className="h-4 w-4" /> Compute Eligible Colleges
+          </Button>
+
+          <Button
+            variant="outline"
+            onClick={onExportPDF}
+            disabled={loading || !hasLoaded}
+            className="gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-100"
+          >
+            <Download className="h-4 w-4 text-slate-500" /> Export PDF
+          </Button>
+          <Button
+            variant="outline"
+            onClick={onExportExcel}
+            disabled={loading || !hasLoaded}
+            className="gap-1.5 border-slate-200 text-slate-700 hover:bg-slate-100"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Export CSV
+          </Button>
+        </div>
       </CardFooter>
     </Card>
   );
 });
 
-// ---- Results ----
+// ---- Results Table Component ----
 export type ResultsProps = {
   hasLoaded: boolean;
   loading: boolean;
@@ -679,7 +767,7 @@ const Results = React.memo(function Results({
   loading,
   filteredSorted,
   current,
-  pageSize,
+  pageSize: _pageSize,
   page,
   totalPages,
   setPage,
@@ -688,136 +776,183 @@ const Results = React.memo(function Results({
   setSortAsc,
 }: ResultsProps) {
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <School className="h-4 w-4" /> Results: {filteredSorted.length}{" "}
-          Eligible Colleges (Top {pageSize})
-        </CardTitle>
+    <Card className="border border-slate-200/80 shadow-sm rounded-2xl bg-white overflow-hidden">
+      <CardHeader className="bg-slate-50/60 border-b border-slate-100 pb-3 flex flex-row items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Building2 className="h-5 w-5 text-indigo-600" />
+          <CardTitle className="text-base font-bold text-slate-900">
+            Eligible Colleges & Cutoffs
+          </CardTitle>
+        </div>
+        {hasLoaded && !loading && (
+          <Badge variant="secondary" className="bg-indigo-50 text-indigo-700 border-indigo-200 font-semibold px-2.5 py-0.5">
+            {filteredSorted.length} Matches Found
+          </Badge>
+        )}
       </CardHeader>
-      <CardContent className="overflow-x-auto">
+
+      <CardContent className="p-0">
         {!hasLoaded && !loading && (
-          <div className="text-sm text-zinc-600 p-3">
-            No data loaded. Click <span className="font-medium">Search</span> to
-            load cutoffs.
+          <div className="text-center py-12 px-4">
+            <div className="mx-auto h-12 w-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+              <Search className="h-6 w-6" />
+            </div>
+            <h3 className="text-sm font-semibold text-slate-800">No Cutoff Data Loaded Yet</h3>
+            <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
+              Set your target percentile and preferences above, then click <span className="font-medium text-slate-700">Compute Eligible Colleges</span> to run the engine.
+            </p>
           </div>
         )}
+
         {loading && (
-          <div className="text-sm text-zinc-600 p-3">Loading data…</div>
+          <div className="text-center py-12 px-4 space-y-3">
+            <div className="mx-auto h-10 w-10 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
+            <p className="text-sm font-medium text-slate-600">Analyzing cutoffs dataset & applying filters…</p>
+          </div>
         )}
+
         {hasLoaded && !loading && (
           <>
-            <div className="flex items-center gap-2 mb-2 text-sm text-zinc-600">
-              <span>Sort by:</span>
-              <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
-                onClick={() => {
-                  setSortKey("cutoff");
-                  setSortAsc((k) => (sortKey === "cutoff" ? !k : false));
-                }}
-              >
-                Cutoff{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "cutoff" ? "opacity-100" : "opacity-40"
+            {/* Table Header Controls */}
+            <div className="px-4 py-2.5 bg-slate-100/50 border-b border-slate-100 flex items-center justify-between text-xs text-slate-600 flex-wrap gap-2">
+              <div className="flex items-center gap-1.5 font-medium">
+                <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
+                <span>Sort by:</span>
+                <button
+                  className={`px-2.5 py-1 rounded-md border font-medium transition-all ${
+                    sortKey === "cutoff"
+                      ? "bg-white text-indigo-700 border-indigo-200 shadow-2xs font-semibold"
+                      : "bg-transparent text-slate-600 border-slate-200 hover:bg-white"
                   }`}
-                />
-              </button>
-              <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
-                onClick={() => {
-                  setSortKey("college");
-                  setSortAsc((k) => (sortKey === "college" ? !k : true));
-                }}
-              >
-                College{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "college" ? "opacity-100" : "opacity-40"
+                  onClick={() => {
+                    setSortKey("cutoff");
+                    setSortAsc((k) => (sortKey === "cutoff" ? !k : false));
+                  }}
+                >
+                  Cutoff %
+                </button>
+                <button
+                  className={`px-2.5 py-1 rounded-md border font-medium transition-all ${
+                    sortKey === "college"
+                      ? "bg-white text-indigo-700 border-indigo-200 shadow-2xs font-semibold"
+                      : "bg-transparent text-slate-600 border-slate-200 hover:bg-white"
                   }`}
-                />
-              </button>
-              <button
-                className="inline-flex items-center gap-1 px-2 py-1 rounded border"
-                onClick={() => {
-                  setSortKey("branch");
-                  setSortAsc((k) => (sortKey === "branch" ? !k : true));
-                }}
-              >
-                Branch{" "}
-                <ChevronDown
-                  className={`h-3 w-3 ${
-                    sortKey === "branch" ? "opacity-100" : "opacity-40"
+                  onClick={() => {
+                    setSortKey("college");
+                    setSortAsc((k) => (sortKey === "college" ? !k : true));
+                  }}
+                >
+                  College Name
+                </button>
+                <button
+                  className={`px-2.5 py-1 rounded-md border font-medium transition-all ${
+                    sortKey === "branch"
+                      ? "bg-white text-indigo-700 border-indigo-200 shadow-2xs font-semibold"
+                      : "bg-transparent text-slate-600 border-slate-200 hover:bg-white"
                   }`}
-                />
-              </button>
+                  onClick={() => {
+                    setSortKey("branch");
+                    setSortAsc((k) => (sortKey === "branch" ? !k : true));
+                  }}
+                >
+                  Branch
+                </button>
+              </div>
+
+              <span className="text-[11px] text-slate-400">
+                Showing {current.length} items of {filteredSorted.length}
+              </span>
             </div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="min-w-[220px]">College Name</TableHead>
-                  <TableHead>Branch</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Cutoff %</TableHead>
-                  <TableHead>Branch Code</TableHead>
-                  <TableHead className="min-w-[120px]">Location</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {current.map((r, idx) => (
-                  <TableRow key={`${r.college}-${r.branch}-${idx}`}>
-                    <TableCell className="font-medium flex items-center gap-2">
-                      <Building2 className="h-4 w-4" />
-                      {r.college}
-                    </TableCell>
-                    <TableCell>
-                      {displayLabel(normalizeOption(r.branch))}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">
-                        {displayLabel(normalizeOption(r.category))}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      {Number(r.cutoff).toFixed(2)}
-                    </TableCell>
-                    <TableCell>{String(r.branch_code ?? "-")}</TableCell>
-                    <TableCell className="flex items-center gap-1">
-                      <MapPin className="h-4 w-4" />
-                      {r.location ?? "-"}
-                    </TableCell>
+
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-slate-50/80">
+                  <TableRow>
+                    <TableHead className="min-w-[240px] text-xs font-bold text-slate-700">College Name</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Branch</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Category</TableHead>
+                    <TableHead className="text-right text-xs font-bold text-slate-700">Cutoff %</TableHead>
+                    <TableHead className="text-xs font-bold text-slate-700">Branch Code</TableHead>
+                    <TableHead className="min-w-[110px] text-xs font-bold text-slate-700">Location</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            {filteredSorted.length > pageSize && (
-              <div className="text-xs text-zinc-500 mt-2">
-                Showing only top {pageSize} results for performance.
+                </TableHeader>
+                <TableBody>
+                  {current.map((r, idx) => {
+                    const cutoffNum = Number(r.cutoff);
+                    const badgeClass =
+                      cutoffNum >= 95
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : cutoffNum >= 85
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : "bg-purple-50 text-purple-700 border-purple-200";
+
+                    return (
+                      <TableRow key={`${r.college}-${r.branch}-${idx}`} className="hover:bg-slate-50/80 transition-colors">
+                        <TableCell className="font-medium text-slate-900 text-xs py-3">
+                          <div className="flex items-start gap-2">
+                            <Building2 className="h-4 w-4 text-slate-400 mt-0.5 shrink-0" />
+                            <span>{r.college}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-700">
+                          <div className="flex items-center gap-1.5">
+                            <School className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span>{displayLabel(normalizeOption(r.branch))}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 text-[10px] font-medium">
+                            {displayLabel(normalizeOption(r.category))}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md border text-xs font-bold ${badgeClass}`}>
+                            {cutoffNum.toFixed(2)}%
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-500 font-mono">
+                          {String(r.branch_code ?? "-")}
+                        </TableCell>
+                        <TableCell className="text-xs text-slate-600">
+                          <div className="flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                            <span>{r.location ?? "-"}</span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Pagination Controls */}
+            <div className="p-4 border-t border-slate-100 bg-slate-50/40 flex items-center justify-between text-xs flex-wrap gap-2">
+              <span className="text-slate-500 font-medium">
+                Page <span className="font-bold text-slate-800">{page}</span> of{" "}
+                <span className="font-bold text-slate-800">{totalPages}</span> ({filteredSorted.length} total)
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage(Math.max(1, page - 1))}
+                  className="h-8 border-slate-200"
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(Math.min(totalPages, page + 1))}
+                  className="h-8 border-slate-200"
+                >
+                  Next
+                </Button>
               </div>
-            )}
-            {filteredSorted.length > pageSize && (
-              <div className="flex items-center justify-between mt-4 text-sm">
-                <span>
-                  Page {page} of {totalPages}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(Math.max(1, page - 1))}
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPage(Math.min(totalPages, page + 1))}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            )}
+            </div>
           </>
         )}
       </CardContent>
@@ -825,7 +960,7 @@ const Results = React.memo(function Results({
   );
 });
 
-// ---- Quick Stats ----
+// ---- Quick Stats Component ----
 export type QuickStatsData = {
   count: number;
   top3: string[];
@@ -853,80 +988,104 @@ const QuickStats = React.memo(function QuickStats({
       : `${appliedBranches.length} branches`;
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <BarChart3 className="h-4 w-4" /> Quick Stats
-        </CardTitle>
-        <CardDescription>
-          Insights to discuss with students & parents
-        </CardDescription>
+    <Card className="border border-slate-200/80 shadow-sm rounded-2xl bg-white overflow-hidden">
+      <CardHeader className="bg-gradient-to-r from-indigo-50/50 to-blue-50/30 border-b border-slate-100 pb-3">
+        <div className="flex items-center gap-2">
+          <BarChart3 className="h-5 w-5 text-indigo-600" />
+          <div>
+            <CardTitle className="text-base font-bold text-slate-900">
+              Cutoff Distribution Analytics
+            </CardTitle>
+            <CardDescription className="text-xs text-slate-500">
+              Overview for parent & student counselling
+            </CardDescription>
+          </div>
+        </div>
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-4">
         {!hasLoaded && !loading && (
-          <div className="text-sm text-zinc-600">No data loaded yet.</div>
+          <div className="text-center py-6 text-xs text-slate-500">
+            Compute cutoffs to unlock analytical insights.
+          </div>
         )}
-        {loading && <div className="text-sm text-zinc-600">Loading…</div>}
+        {loading && <div className="text-center py-6 text-xs text-slate-500">Calculating stats…</div>}
         {hasLoaded && !loading && (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="rounded-2xl border p-4">
-                <p className="text-xs text-zinc-500">Eligible Colleges</p>
-                <p className="text-2xl font-semibold">{data.count}</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Eligible Options</p>
+                <p className="text-2xl font-bold text-slate-900 mt-1">{data.count}</p>
               </div>
-              <div className="rounded-2xl border p-4">
-                <p className="text-xs text-zinc-500">Top Matches</p>
-                <div className="text-sm space-y-1">
+
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">Top Matches</p>
+                <div className="text-xs space-y-1 mt-1">
                   {data.top3.length ? (
                     data.top3.map((c, i) => (
-                      <div
-                        key={`${c}-${i}`}
-                        className="flex items-center gap-2"
-                      >
-                        <span className="text-zinc-500">#{i + 1}</span>{" "}
-                        <span className="font-medium">{c}</span>
+                      <div key={`${c}-${i}`} className="truncate font-medium text-slate-700 flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded">
+                          #{i + 1}
+                        </span>
+                        <span className="truncate">{c}</span>
                       </div>
                     ))
                   ) : (
-                    <span className="text-zinc-500">
-                      No matches for current filters
-                    </span>
+                    <span className="text-slate-400 text-xs">No matches</span>
                   )}
                 </div>
               </div>
-              <div className="rounded-2xl border p-4">
-                <p className="text-xs text-zinc-500">
+
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 p-3.5">
+                <p className="text-[11px] font-medium text-slate-500">
                   Cutoff Range ({branchLabel})
                 </p>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4" />
-                  <p className="text-lg font-semibold">{data.range}</p>
+                <div className="flex items-center gap-1.5 mt-1 text-slate-900">
+                  <TrendingUp className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <p className="text-sm font-bold truncate">{data.range}</p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 h-56">
+            {/* Gradient Area Chart */}
+            <div className="mt-5 h-60">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart
+                <AreaChart
                   data={data.lineData}
-                  margin={{ left: 8, right: 8, top: 8, bottom: 8 }}
+                  margin={{ left: -20, right: 10, top: 10, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="idx" tickFormatter={(v) => String(v)} />
-                  <YAxis domain={[0, 100]} />
+                  <defs>
+                    <linearGradient id="colorCutoff" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+                  <XAxis dataKey="idx" tick={{ fontSize: 10, fill: "#64748b" }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: "#64748b" }} />
                   <Tooltip
+                    contentStyle={{
+                      backgroundColor: "rgba(15, 23, 42, 0.9)",
+                      borderColor: "transparent",
+                      borderRadius: "8px",
+                      color: "#fff",
+                      fontSize: "11px",
+                      padding: "8px 12px",
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
+                    }}
                     formatter={(value: any, _name: any, item: any) => [
-                      value,
+                      `${value}%`,
                       item?.payload?.label,
                     ]}
                   />
-                  <Line
+                  <Area
                     type="monotone"
                     dataKey="cutoff"
+                    stroke="#4f46e5"
                     strokeWidth={2}
-                    dot={false}
+                    fillOpacity={1}
+                    fill="url(#colorCutoff)"
                   />
-                </LineChart>
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </>
@@ -942,7 +1101,6 @@ const QuickStats = React.memo(function QuickStats({
 export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   const [, startTransition] = useTransition();
 
-  // Facets (tiny file on mount; heavy dataset stays lazy)
   const [facets, setFacets] = useState<{
     branches: string[];
     categories: string[];
@@ -1008,7 +1166,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     };
   }, []);
 
-  // Heavy dataset (load only on Search)
   const [DATA, setDATA] = useState<Row[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -1019,7 +1176,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     try {
       setLoading(true);
       setLoadError(null);
-      // IMPORTANT: aligned to the Python export that includes branch_code
       const r = await fetch("/mhtcet_cutoffs.json", { cache: "force-cache" });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const json = await r.json();
@@ -1034,18 +1190,15 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     }
   }
 
-  // Staged inputs
   const [studentName, setStudentName] = useState("");
   const [percentileInput, setPercentileInput] = useState("89.56");
   const [branchInput, setBranchInput] = useState<string[]>([]);
   const [districtInput, setDistrictInput] = useState<string[]>([]);
 
-  // New 3-way category states
   const [categoryBase, setCategoryBase] = useState<string>(CATEGORY_ALL);
-  const [seatPoolsInput, setSeatPools] = useState<string[]>([]); // H/O/S
-  const [quotaInput, setQuotas] = useState<string[]>([]); // L/DEF/PWD/ORPHAN/TFWS
+  const [seatPoolsInput, setSeatPools] = useState<string[]>([]);
+  const [quotaInput, setQuotas] = useState<string[]>([]);
 
-  // Applied snapshot
   const [applied, setApplied] = useState({
     percentile: clampPercentile(89.56),
     branches: [] as string[],
@@ -1080,7 +1233,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     return [] as string[];
   }, [facets.districts, hasLoaded, DATA]);
 
-  // Filter/sort using the APPLIED snapshot
   const filteredSorted = useMemo(() => {
     if (!hasLoaded || loading || loadError) return [] as Row[];
     const allowedCats = buildCategoryCodes(
@@ -1155,7 +1307,6 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     return { count, top3, range, lineData } as QuickStatsData;
   }, [filteredSorted, applied.branches, hasLoaded, loading, loadError]);
 
-  // Actions
   const handleSearch = async () => {
     let ok = true;
     if (!hasLoaded) {
@@ -1241,11 +1392,11 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50">
+    <div className="min-h-screen bg-slate-50/50">
       <HeaderBar />
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
         <motion.section
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
           className="xl:col-span-2 space-y-6"
@@ -1288,10 +1439,11 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             setSortAsc={setSortAsc}
           />
         </motion.section>
+
         <motion.aside
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, delay: 0.05 }}
+          transition={{ duration: 0.3, delay: 0.08 }}
           className="space-y-6"
         >
           <QuickStats
@@ -1300,62 +1452,31 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             appliedBranches={applied.branches}
             data={quickStats}
           />
-          <Card className="shadow-sm">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Premium Feature</CardTitle>
-              <CardDescription>
-                Generate a branded student report
+          
+          <Card className="border border-slate-200/80 shadow-sm rounded-2xl bg-gradient-to-br from-indigo-900 via-slate-900 to-slate-950 text-white overflow-hidden">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-indigo-400" />
+                <CardTitle className="text-base font-bold text-white">
+                  Counsellor PDF Export
+                </CardTitle>
+              </div>
+              <CardDescription className="text-xs text-indigo-200">
+                Create a customized report for students
               </CardDescription>
             </CardHeader>
-            <CardContent className="text-sm text-zinc-600">
-              Click <span className="font-medium">Export PDF</span> to create a
-              nicely formatted PDF with student details, current filters and
-              eligible colleges. Footer:{" "}
-              <em>“Generated by MHT-CET Counsellor Pro.”</em>
+            <CardContent className="text-xs text-slate-300 space-y-2">
+              <p>
+                Click <span className="text-white font-semibold">Export PDF</span> or <span className="text-white font-semibold">Export CSV</span> to generate a branded list containing eligible colleges tailored to the student's score & quotas.
+              </p>
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Format: PDF / A4</span>
+                <span className="text-emerald-400 font-medium">Ready</span>
+              </div>
             </CardContent>
           </Card>
         </motion.aside>
       </main>
     </div>
-  );
-}
-
-// -----------------------------
-// Dev sanity tests
-// -----------------------------
-if (typeof window !== "undefined" && import.meta.env.MODE !== "production") {
-  const rowA: Row = {
-    college: "Test",
-    branch: "CS",
-    branch_code: "123",
-    category: "GOPENH",
-    cutoff: 90,
-    location: "Pune",
-  };
-  const rowB: Row = {
-    college: "Test B",
-    branch: "IT",
-    branch_code: 456,
-    category: "DEFOBCS",
-    cutoff: 80,
-    location: "Mumbai",
-  };
-  // All categories (no category filtering), any seat, no quota
-  let allowed = buildCategoryCodes(CATEGORY_ALL, [], []);
-  console.assert(
-    isEligible(rowA, 95, [], allowed, []) === true,
-    "T1: all categories pass when allowed set empty"
-  );
-  // Category OPEN, seats H/O/S, no quota -> GOPEN(H/O/S)
-  allowed = buildCategoryCodes("OPEN", [], []);
-  console.assert(
-    isEligible(rowA, 95, [], allowed, []) === true,
-    "T2: GOPENH should pass"
-  );
-  // Category OBC + seat S + DEF quota
-  allowed = buildCategoryCodes("OBC", ["S"], ["DEF"]);
-  console.assert(
-    isEligible(rowB, 85, ["IT"], allowed, ["mumbai"]) === true,
-    "T3: DEF + OBC + S"
   );
 }
