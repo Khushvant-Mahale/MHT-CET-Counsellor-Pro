@@ -20,6 +20,9 @@ import {
   ShieldCheck,
   Target,
   Zap,
+  AlertTriangle,
+  Award,
+  ListOrdered,
 } from "lucide-react";
 import {
   LineChart,
@@ -86,6 +89,13 @@ export type Row = {
   category?: string | null;
   cutoff: number;
   location?: string | null;
+};
+
+export type QuickStatsData = {
+  count: number;
+  top3: string[];
+  range: string;
+  lineData: any[];
 };
 
 type Props = { pageSize?: number };
@@ -276,7 +286,7 @@ function HeaderBar({ shortlistCount }: { shortlistCount: number }) {
 }
 
 // ---- Navigation Tabs ----
-type TabType = "finder" | "analytics" | "compare" | "report";
+type TabType = "finder" | "cap_option_list" | "analytics" | "compare" | "report";
 
 function NavigationTabs({
   activeTab,
@@ -289,6 +299,7 @@ function NavigationTabs({
 }) {
   const tabs = [
     { id: "finder" as TabType, label: "Cutoff Finder", icon: Search },
+    { id: "cap_option_list" as TabType, label: "CAP Option List (1–30)", icon: ListOrdered },
     { id: "analytics" as TabType, label: "Analytics & Trends", icon: BarChart3 },
     { id: "compare" as TabType, label: "Compare Colleges", icon: Scale },
     {
@@ -309,7 +320,7 @@ function NavigationTabs({
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-all shrink-0 ${
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium transition-all shrink-0 ${
                 isActive
                   ? "bg-white text-zinc-900 shadow-xs font-semibold"
                   : "text-zinc-600 hover:text-zinc-900 hover:bg-white/50"
@@ -353,6 +364,7 @@ export type FiltersProps = {
   loadError: string | null;
   onSearch: () => void;
   onReset: () => void;
+  onSelectAutonomousOnly: () => void;
   onExportPDF: () => void;
   onExportExcel: () => void;
 };
@@ -381,6 +393,7 @@ const Filters = React.memo(function Filters({
   loadError,
   onSearch,
   onReset,
+  onSelectAutonomousOnly,
   onExportPDF,
   onExportExcel,
 }: FiltersProps) {
@@ -400,12 +413,24 @@ const Filters = React.memo(function Filters({
   return (
     <Card className="shadow-xs border border-zinc-200">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
-          <Search className="h-4 w-4" /> Search Filters
-        </CardTitle>
-        <CardDescription>
-          Enter student details to find eligible colleges.
-        </CardDescription>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <CardTitle className="text-base flex items-center gap-2 text-zinc-900">
+              <Search className="h-4 w-4" /> Search Filters
+            </CardTitle>
+            <CardDescription>
+              Enter student details to find eligible colleges.
+            </CardDescription>
+          </div>
+          <button
+            type="button"
+            onClick={onSelectAutonomousOnly}
+            className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+          >
+            <Award className="h-3.5 w-3.5 text-amber-600" />
+            Top Autonomous Shortcut
+          </button>
+        </div>
       </CardHeader>
 
       <div className="px-6 -mt-2 pb-2">
@@ -1028,12 +1053,6 @@ const Results = React.memo(function Results({
 });
 
 // ---- Quick Stats Component ----
-export type QuickStatsData = {
-  count: number;
-  top3: string[];
-  range: string;
-  lineData: any[];
-};
 export type QuickStatsProps = {
   hasLoaded: boolean;
   loading: boolean;
@@ -1139,7 +1158,186 @@ const QuickStats = React.memo(function QuickStats({
   );
 });
 
-// ---- TAB 2: Full Analytics & Admission Chance Tiers ----
+// ---- Smart CAP Preference Order (1 to 30) Component ----
+function CapOptionListTabContent({
+  filteredSorted,
+  appliedPercentile,
+  onExportPDF,
+  onExportExcel,
+}: {
+  filteredSorted: Row[];
+  appliedPercentile: number;
+  onExportPDF: () => void;
+  onExportExcel: () => void;
+}) {
+  const preferenceList = useMemo(() => {
+    if (!filteredSorted.length) return { dream: [], target: [], safe: [] };
+    const dream: Row[] = [];
+    const target: Row[] = [];
+    const safe: Row[] = [];
+
+    const sorted = [...filteredSorted].sort((a, b) => (b.cutoff ?? 0) - (a.cutoff ?? 0));
+
+    sorted.forEach((r) => {
+      const diff = r.cutoff - appliedPercentile;
+      if (diff > 0.5 && dream.length < 5) {
+        dream.push(r);
+      } else if (diff >= -2.0 && diff <= 0.5 && target.length < 15) {
+        target.push(r);
+      } else if (diff < -2.0 && safe.length < 10) {
+        safe.push(r);
+      }
+    });
+
+    if (target.length < 15) {
+      const remaining = sorted.filter((r) => !dream.includes(r) && !target.includes(r));
+      target.push(...remaining.slice(0, 15 - target.length));
+    }
+    if (safe.length < 10) {
+      const remaining = sorted.filter((r) => !dream.includes(r) && !target.includes(r) && !safe.includes(r));
+      safe.push(...remaining.slice(0, 10 - safe.length));
+    }
+
+    return { dream, target, safe };
+  }, [filteredSorted, appliedPercentile]);
+
+  const totalOrderedCount = preferenceList.dream.length + preferenceList.target.length + preferenceList.safe.length;
+
+  return (
+    <div className="space-y-6">
+      <Card className="border border-amber-200 bg-amber-50/50 shadow-xs">
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+            <CardTitle className="text-base text-amber-950 font-bold">
+              CAP Round Option Form Strategy & Auto-Freeze Rules
+            </CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="text-xs text-amber-900 space-y-2">
+          <p>
+            <b>⚠️ Preference #1 Auto-Freeze Rule:</b> Never put a college at Preference Choice #1 unless it is your absolute dream college. If choice #1 is allotted in CAP Round 1, it is <i>automatically frozen</i> and you cannot participate in subsequent rounds!
+          </p>
+          <p>
+            <b>💡 Recommended 1–30 Strategy:</b> Place 5 Dream Choices (1–5) at the top, followed by 15 Target Matches (6–20), and 10 Safe Backup choices (21–30) to guarantee a seat allotment.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card className="shadow-xs border border-zinc-200">
+        <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between flex-wrap gap-2">
+          <div>
+            <CardTitle className="text-base font-bold text-zinc-900 flex items-center gap-2">
+              <ListOrdered className="h-4 w-4 text-zinc-700" />
+              CAP Option Form Preference Sequence (Choice #1 to #{totalOrderedCount})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Formatted for direct submission on official <span className="font-semibold text-zinc-700">cetcell.mahacet.org</span> portal
+            </CardDescription>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={onExportPDF} className="gap-1.5 bg-zinc-900 text-white text-xs">
+              <Download className="h-3.5 w-3.5" /> Export Option Form PDF
+            </Button>
+            <Button size="sm" variant="outline" onClick={onExportExcel} className="gap-1.5 text-xs">
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-0 overflow-x-auto">
+          {totalOrderedCount === 0 ? (
+            <div className="p-8 text-center text-xs text-zinc-500">
+              Run a cutoff search first to generate your structured 1-to-30 CAP Option Form preference list.
+            </div>
+          ) : (
+            <Table>
+              <TableHeader className="bg-zinc-50">
+                <TableRow>
+                  <TableHead className="w-16 text-center font-bold">Choice #</TableHead>
+                  <TableHead className="w-28 font-bold">Tier / Type</TableHead>
+                  <TableHead className="min-w-[220px] font-bold">College Name</TableHead>
+                  <TableHead className="font-bold">Branch</TableHead>
+                  <TableHead className="font-bold">Category</TableHead>
+                  <TableHead className="text-right font-bold">Cutoff %</TableHead>
+                  <TableHead className="font-bold">Branch Code</TableHead>
+                  <TableHead className="min-w-[100px] font-bold">Location</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {preferenceList.dream.map((r, i) => (
+                  <TableRow key={`dream-${i}`} className="bg-purple-50/20 hover:bg-purple-50/50">
+                    <TableCell className="text-center font-extrabold text-xs text-purple-900">
+                      #{i + 1}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="bg-purple-50 text-purple-800 border-purple-200 text-[10px] font-semibold">
+                        🌟 Dream (1–5)
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-medium text-xs text-zinc-900">{r.college}</TableCell>
+                    <TableCell className="text-xs text-zinc-700">{displayLabel(normalizeOption(r.branch))}</TableCell>
+                    <TableCell><Badge variant="secondary" className="text-[10px]">{displayLabel(normalizeOption(r.category))}</Badge></TableCell>
+                    <TableCell className="text-right font-bold text-xs">{Number(r.cutoff).toFixed(2)}%</TableCell>
+                    <TableCell className="font-mono text-xs text-zinc-500">{String(r.branch_code ?? "-")}</TableCell>
+                    <TableCell className="text-xs text-zinc-600">{r.location ?? "-"}</TableCell>
+                  </TableRow>
+                ))}
+
+                {preferenceList.target.map((r, i) => {
+                  const choiceNum = preferenceList.dream.length + i + 1;
+                  return (
+                    <TableRow key={`target-${i}`} className="bg-blue-50/20 hover:bg-blue-50/50">
+                      <TableCell className="text-center font-extrabold text-xs text-blue-900">
+                        #{choiceNum}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200 text-[10px] font-semibold">
+                          🎯 Target (6–20)
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium text-xs text-zinc-900">{r.college}</TableCell>
+                      <TableCell className="text-xs text-zinc-700">{displayLabel(normalizeOption(r.branch))}</TableCell>
+                      <TableCell><Badge variant="secondary" className="text-[10px]">{displayLabel(normalizeOption(r.category))}</Badge></TableCell>
+                      <TableCell className="text-right font-bold text-xs">{Number(r.cutoff).toFixed(2)}%</TableCell>
+                      <TableCell className="font-mono text-xs text-zinc-500">{String(r.branch_code ?? "-")}</TableCell>
+                      <TableCell className="text-xs text-zinc-600">{r.location ?? "-"}</TableCell>
+                    </TableRow>
+                  );
+                })}
+
+                {preferenceList.safe.map((r, i) => {
+                  const choiceNum = preferenceList.dream.length + preferenceList.target.length + i + 1;
+                  return (
+                    <TableRow key={`safe-${i}`} className="bg-emerald-50/20 hover:bg-emerald-50/50">
+                      <TableCell className="text-center font-extrabold text-xs text-emerald-900">
+                        #{choiceNum}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px] font-semibold">
+                          🛡️ Safe (21–30)
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="font-medium text-xs text-zinc-900">{r.college}</TableCell>
+                      <TableCell className="text-xs text-zinc-700">{displayLabel(normalizeOption(r.branch))}</TableCell>
+                      <TableCell><Badge variant="secondary" className="text-[10px]">{displayLabel(normalizeOption(r.category))}</Badge></TableCell>
+                      <TableCell className="text-right font-bold text-xs">{Number(r.cutoff).toFixed(2)}%</TableCell>
+                      <TableCell className="font-mono text-xs text-zinc-500">{String(r.branch_code ?? "-")}</TableCell>
+                      <TableCell className="text-xs text-zinc-600">{r.location ?? "-"}</TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+// ---- TAB: Full Analytics & Admission Chance Tiers ----
 function AnalyticsTabContent({
   hasLoaded,
   loading,
@@ -1181,7 +1379,6 @@ function AnalyticsTabContent({
 
   return (
     <div className="space-y-6">
-      {/* Admission Chance Breakdown Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="shadow-xs border border-emerald-200 bg-emerald-50/40">
           <CardHeader className="pb-2">
@@ -1232,7 +1429,6 @@ function AnalyticsTabContent({
         </Card>
       </div>
 
-      {/* Full Width Line Chart */}
       <QuickStats
         hasLoaded={hasLoaded}
         loading={loading}
@@ -1243,7 +1439,7 @@ function AnalyticsTabContent({
   );
 }
 
-// ---- TAB 3: Side-by-Side Compare Colleges ----
+// ---- TAB: Side-by-Side Compare Colleges ----
 function CompareTabContent({
   compareList,
   onRemove,
@@ -1347,7 +1543,7 @@ function CompareTabContent({
   );
 }
 
-// ---- TAB 4: Student Report Generator ----
+// ---- TAB: Student Report Generator ----
 function ReportTabContent({
   studentName,
   appliedPercentile,
@@ -1770,10 +1966,31 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
     setQuotas([]);
   };
 
+  const handleSelectAutonomousOnly = async () => {
+    let ok = true;
+    if (!hasLoaded) {
+      ok = await loadDataOnce();
+      if (!ok) return;
+    }
+    startTransition(() => {
+      setBranchInput([]);
+      setDistrictInput([]);
+      setApplied({
+        percentile: clampPercentile(Number(percentileInput)),
+        branches: [],
+        districts: [],
+        categoryBase: categoryBase,
+        seatPools: [...seatPoolsInput],
+        quotas: [...quotaInput],
+      });
+      setPage(1);
+    });
+  };
+
   const handleExportExcel = () => {
     const listToExport = shortlist.length > 0 ? shortlist : filteredSorted;
     const csv = toCSV(listToExport);
-    saveBlob(csv, `eligible-colleges-${Date.now()}.csv`);
+    saveBlob(csv, `MHTCET-Option-Form-${Date.now()}.csv`);
   };
 
   const handleExportPDF = async () => {
@@ -1784,11 +2001,11 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
       const autoTable = (autoTableMod as any).default || autoTableMod;
 
       const doc = new jsPDFCtor({ unit: "pt", format: "a4" });
-      const title = "MHT-CET Counsellor Pro – Eligibility Report";
-      doc.setFontSize(16);
+      const title = "MHT-CET Counsellor Pro – CAP Option Form & Report";
+      doc.setFontSize(15);
       doc.text(title, 40, 40);
 
-      doc.setFontSize(11);
+      doc.setFontSize(10);
       const meta = `Student: ${
         studentName || "(Name not provided)"
       } | Percentile: ${applied.percentile}% | Category: ${
@@ -1796,19 +2013,19 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
       } | Seat: ${
         applied.seatPools.length ? applied.seatPools.join("/") : "Any"
       } | Quota: ${applied.quotas.length ? applied.quotas.join("/") : "None"}`;
-      doc.text(meta, 40, 60);
+      doc.text(meta, 40, 58);
       if (notes) {
-        doc.setFontSize(10);
-        doc.text(`Notes: ${notes}`, 40, 78);
+        doc.text(`Notes: ${notes}`, 40, 72);
       }
-      doc.text("Cutoffs updated till CAP Round 1 (2025)", 40, notes ? 94 : 78);
+      doc.text("Official CAP Round 1 Dataset (2025)", 40, notes ? 86 : 72);
 
-      const listToExport = shortlist.length > 0 ? shortlist : filteredSorted;
+      const listToExport = shortlist.length > 0 ? shortlist : filteredSorted.slice(0, 30);
 
       autoTable(doc, {
-        startY: notes ? 110 : 96,
+        startY: notes ? 100 : 86,
         head: [
           [
+            "Choice #",
             "College",
             "Branch",
             "Branch Code",
@@ -1817,7 +2034,8 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
             "Location",
           ],
         ],
-        body: listToExport.map((r) => [
+        body: listToExport.map((r, idx) => [
+          `#${idx + 1}`,
           r.college,
           displayLabel(normalizeOption(r.branch)),
           String(r.branch_code ?? "-"),
@@ -1825,7 +2043,7 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
           r.cutoff,
           r.location ?? "-",
         ]),
-        styles: { fontSize: 9 },
+        styles: { fontSize: 8.5 },
         headStyles: { fillColor: [24, 24, 27] },
         theme: "striped",
       });
@@ -1833,10 +2051,10 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
       const footerY = (doc as any).lastAutoTable
         ? (doc as any).lastAutoTable.finalY + 30
         : 780;
-      doc.setFontSize(10);
-      doc.text("Generated by MHT-CET Counsellor Pro", 40, footerY);
+      doc.setFontSize(9);
+      doc.text("Generated by MHT-CET Counsellor Pro • Submit on cetcell.mahacet.org", 40, footerY);
 
-      doc.save(`MHTCET-Report-${Date.now()}.pdf`);
+      doc.save(`MHTCET-CAP-Option-Form-${Date.now()}.pdf`);
     } catch (err) {
       alert(`Failed to generate PDF: ${String((err as any)?.message || err)}`);
     }
@@ -1886,6 +2104,7 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
                   loadError={loadError}
                   onSearch={handleSearch}
                   onReset={handleReset}
+                  onSelectAutonomousOnly={handleSelectAutonomousOnly}
                   onExportPDF={handleExportPDF}
                   onExportExcel={handleExportExcel}
                 />
@@ -1925,11 +2144,28 @@ export default function MhtCetCounsellorDashboard({ pageSize = 50 }: Props) {
                   </CardHeader>
                   <CardContent className="text-xs text-zinc-600 space-y-2">
                     <p>
-                      Click the <Star className="h-3 w-3 inline text-amber-500 fill-amber-400" /> icon on any row to bookmark options. Switch to the <span className="font-semibold text-zinc-900">Report Generator</span> tab to export your custom shortlist.
+                      Click the <Star className="h-3 w-3 inline text-amber-500 fill-amber-400" /> icon on any row to bookmark options. Switch to the <span className="font-semibold text-zinc-900">Report Generator</span> or <span className="font-semibold text-zinc-900">CAP Option List</span> tab to export your custom preference order.
                     </p>
                   </CardContent>
                 </Card>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === "cap_option_list" && (
+            <motion.div
+              key="cap_option_list"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+            >
+              <CapOptionListTabContent
+                filteredSorted={filteredSorted}
+                appliedPercentile={applied.percentile}
+                onExportPDF={handleExportPDF}
+                onExportExcel={handleExportExcel}
+              />
             </motion.div>
           )}
 
