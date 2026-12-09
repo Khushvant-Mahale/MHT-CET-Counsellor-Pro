@@ -1,0 +1,15 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Keys & secrets
+*.pem
+*.key
+
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+__pycache__/
+*.log
